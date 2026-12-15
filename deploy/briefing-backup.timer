@@ -1,0 +1,10 @@
+[Unit]
+Description=AI Briefing - daily encrypted backup at 02:30 China time
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Shanghai
+AccuracySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

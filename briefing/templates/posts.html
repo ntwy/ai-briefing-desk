@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}原帖核验{% endblock %}
+{% block main %}
+<div class="pagehead"><div><p class="kicker">线索与证据 · 手动核验</p><h1>X 原帖<small>已核对 {{checked}} / {{total}}</small></h1></div></div>
+<div class="stack">
+ <div class="callout">仅收录订阅内出现和本人补充的链接，覆盖不完整。没有接入 X 时间线或自动截图。登录墙、限流、空白和验证页不得作为证据。</div>
+ <div class="half">
+ <section class="box"><h3>重点账号</h3>
+ <div class="row spaced">{% for h in watch %}{% set n=stats|selectattr('handle','equalto',h|lower)|first %}<span class="pill">@{{h}}　{{n.n if n else 0}} 条</span>{% endfor %}</div>
+ <details class="spaced"><summary>编辑关注列表</summary><form action="/post/0/watch" method="post" class="formstack">{{token()}}<label>账号名，用逗号分隔<input name="handles" value="{{watch|join(', ')}}" required></label><div><button>更新</button></div></form></details></section>
+ <form action="/post/0/add" method="post" class="box formstack">{{token()}}<label>补充原帖链接<input type="url" name="url" required placeholder="https://x.com/作者/status/编号"></label><div><button>{{icon('plus',16)}} 保存线索</button></div></form>
+ </div>
+ <div class="workspace"><nav class="tabs">{% for key,label in [('focus','重点账号'),('all','全部线索'),('checked','本人已核对')] %}<a href="/posts?filter={{key}}" {% if chosen==key %}aria-current="true"{% endif %}>{{label}}</a>{% endfor %}</nav></div>
+ <section class="posts">
+ {% for p in rows %}
+  <article class="panel posttile">
+   <div class="row spread"><a href="/post/{{p.id}}"><h3>@{{p.author}}</h3></a><span class="{{'good' if p.state=='本人已核对' else 'dim'}}">{{p.state}}</span></div>
+   <div><div class="tiny">{{p.post_id}}</div><span class="sub">{{p.method}} · {{p.images}} 张原图</span></div>
+   {% if p.body %}<p class="clamp">{{p.body}}</p>{% endif %}
+   <div class="row spread">{{outer(p.url,'打开 X')}} <a href="/post/{{p.id}}" class="btn add">查看与核实 {{icon('next',14)}}</a></div>
+  </article>
+ {% else %}{{empty('没有符合条件的原帖','切换到全部线索，或添加已知原帖链接。')}}{% endfor %}
+ </section>
+ {% if rows|length==300 %}<p class="sub">已显示最近 300 条，旧记录可在关联选题中查看。</p>{% endif %}
+</div>
+{% endblock %}

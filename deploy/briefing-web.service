@@ -1,0 +1,37 @@
+[Unit]
+Description=AI Briefing - private editorial desk
+After=network.target tailscaled.service
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=briefdesk
+Group=briefdesk
+WorkingDirectory=/opt/ai-briefing/current
+EnvironmentFile=/etc/ai-briefing/desk.env
+Environment=BRIEF_PRODUCTION=1 BRIEF_DATA=/var/lib/ai-briefing PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+ExecStart=/opt/ai-briefing/current/.venv/bin/python -m briefing serve --port 8767
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/ai-briefing
+UMask=0077
+MemoryHigh=192M
+MemoryMax=320M
+TasksMax=30
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=50
+
+[Install]
+WantedBy=multi-user.target

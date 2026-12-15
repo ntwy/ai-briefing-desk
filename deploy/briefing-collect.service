@@ -1,0 +1,32 @@
+[Unit]
+Description=AI Briefing - check schedule and collect due feeds
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=briefdesk
+Group=briefdesk
+WorkingDirectory=/opt/ai-briefing/current
+Environment=BRIEF_PRODUCTION=1 BRIEF_DATA=/var/lib/ai-briefing PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+ExecStart=/opt/ai-briefing/current/.venv/bin/python -m briefing tick
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/ai-briefing
+UMask=0077
+MemoryHigh=196M
+MemoryMax=360M
+Nice=8
+CPUQuota=70%
+TasksMax=16
+TimeoutStartSec=22min
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=50

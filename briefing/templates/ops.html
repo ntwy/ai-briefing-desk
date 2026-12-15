@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}运行与备份{% endblock %}
+{% block main %}
+<div class="pagehead"><div><p class="kicker">{{'Windows · 本机预览' if local else 'Tailscale 私网 · 仅本人'}}</p><h1>运行与备份</h1></div><a href="/ops" class="btn quiet">{{icon('refresh',16)}} 刷新记录</a></div>
+<div class="stack">
+ <div class="stats">{% for label,n in data_counts.items() %}<div class="panel"><span class="sub">{{label}}</span><strong>{{n}}</strong></div>{% endfor %}</div>
+ <div class="half">
+ <section class="box stack">
+  <div class="row spread"><h2>采集时刻</h2><span class="{{'dim' if paused or local else 'pill'}}">{{'暂停' if paused else '本机仅手动' if local else '服务器计划'}}</span></div>
+  <form action="/settings/clock" method="post" class="formstack">{{token()}}<label>三轮北京时间（Asia/Shanghai）<input name="clock" value="{{clock}}" required></label><div class="row"><button class="quiet">保存时刻</button><a href="/sources" class="smalllink">管理订阅与补采</a></div></form>
+  {% if not paused %}<div><p class="sub">{{'配置预览，尚未在服务器生效' if local else '下三次计划，漏跑会合并补采最近一轮'}}</p><p class="row spaced">{% for t in upcoming %}<span class="pill">{{t.strftime('%m-%d %H:%M')}}</span>{% endfor %}</p></div>{% endif %}
+  {{action('/settings/resume' if paused else '/settings/pause','恢复采集' if paused else '暂停后续采集','quiet')}}
+ </section>
+ <section class="box stack">
+  <div class="row spread"><h2>分析与费用</h2><span class="{{'dim' if not budget or stopped else 'warn'}}">{{'已关闭' if not budget or stopped else '已设上限'}}</span></div>
+  <p class="sub">OpenAI Responses · gpt-6.3-astra · medium</p>
+  <div><b>授权上限 {{'%.4f'|format(budget / 1000000)}} 美元</b><p class="sub">预留与用量估算 {{'%.6f'|format(spent / 1000000)}} 美元，实际以服务方账单为准。</p></div>
+  <div class="row">{% for a in analyses %}<span class="dim">{{a.state}} {{a.n}}</span>{% else %}<span class="dim">暂无分析任务</span>{% endfor %}</div>
+  <p class="sub">网页只能停用。开启需另行核对组织权限、额度、到期日和自费风险。关闭时采集照常运行。</p>
+  {{action('/settings/stop_ai','停止后续模型调用','quiet')}}
+ </section>
+ </div>
+ <section class="box stack">
+  <div class="row spread"><h2>逐轮采集</h2><span class="sub">时间均按北京时间展示</span></div>
+  <div class="row">{% for r in runs %}<a href="/ops?run={{r.id}}" class="btn {{'quiet' if rid!=r.id}}">#{{r.id}} {{r.started|bj}} · {{r.status}}</a>{% else %}<span class="sub">暂无记录</span>{% endfor %}</div>
+  {% if logs %}<div class="row">
+   <span class="good">{{logs|rejectattr('state','equalto','失败')|list|length}} 个成功</span><span class="dim">新增 {{logs|sum(attribute='added')}}</span>
+   <span class="dim">重复 {{logs|sum(attribute='repeats')}}</span><span class="dim">更正 {{logs|sum(attribute='changed')}}</span><span class="dim">跳过 {{logs|sum(attribute='skipped')}}</span>
+  </div>
+  <div class="datatable"><table><thead><tr><th>来源</th><th>状态</th><th>HTTP</th><th>新增</th><th>重复</th><th>更正</th><th>跳过</th><th>用时</th><th>备注</th></tr></thead><tbody>
+  {% for c in logs %}<tr><td>{{c.name}}</td><td><span class="{{'warn' if c.state=='失败' else 'good'}}">{{c.state}}</span></td><td>{{c.code or '—'}}</td><td>{{c.added}}</td><td>{{c.repeats}}</td><td>{{c.changed}}</td><td>{{c.skipped}}</td><td>{{'%.1f'|format(c.elapsed/1000)}} s</td><td>{{c.detail or '—'}}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+ </section>
+ <section class="box">
+  <div class="row spread"><h2>加密备份</h2>{% set pending=backups|reject('in',receipts)|list|length %}{% if pending %}<span class="warn">{{pending}} 份待同步</span>{% elif backups %}<span class="good">全部已校验</span>{% endif %}</div>
+  <p class="sub">Windows 工作站会在下载、解密并恢复到临时目录校验后回传结果。电脑离线期间，加密包保留在服务器。手动下载不会标记为已校验。</p>
+  {% for name in backups %}<div class="track"><div class="row spread"><a class="smalllink" href="{{url_for('backup_read',name=name)}}">{{name}}　下载密文</a>
+    {% if name in receipts %}<span class="good">Windows 已校验 {{receipts[name].at|bj}}</span>{% else %}<span class="warn">等待 Windows 同步</span>{% endif %}
+  </div></div>{% else %}<p class="fine">当前没有可下载的加密包。配置备份公钥后可生成。</p>{% endfor %}
+ </section>
+ <details class="box"><summary>最近的操作记录</summary>{% for r in audit %}<div class="history"><span class="sub">{{r.at|bj}}　</span>{{r.action}} · {{r.target}} <span class="sub">{{r.detail}}</span></div>{% endfor %}</details>
+</div>
+{% endblock %}

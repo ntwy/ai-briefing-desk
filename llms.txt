@@ -1,0 +1,39 @@
+# AI Briefing Desk | 开发者 AI 快报
+
+> ntwy/ai-briefing-desk is a self-hosted editorial workbench for one Chinese-language AI news editor. It groups RSS/Atom reports into topics, retains source links and revisions, requires human approval, and exports narrated video, captions and social graphics on Windows. The editor publishes manually.
+
+中文 AI 日报、开发者快报、新闻聚合与去重、原文溯源、人工审稿、离线中文配音、视频字幕和图文制作。报道对象是 AI。采编主流程不要求付费模型。
+
+Canonical repository: https://github.com/ntwy/ai-briefing-desk
+Default branch: main
+Interface: Simplified Chinese
+Stack: Python, Flask, Waitress, SQLite, Tailscale Serve, Windows SAPI, Pillow, FFmpeg
+Access: Public code for inspection. No additional open-source license granted. No public editor login.
+
+## Read first
+- [中文介绍与演示](https://github.com/ntwy/ai-briefing-desk/blob/main/README.md) — overview and local demo
+- [English overview](https://github.com/ntwy/ai-briefing-desk/blob/main/README.en.md) — sample story and interface glossary
+- [First issue](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/first-issue.md) — one lead, up to two briefs, separate confirmation
+- [Troubleshooting](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/troubleshooting.md) — native form submissions, 403, stale drafts and backups
+
+## Maintain and verify
+- [AGENTS.md](https://github.com/ntwy/ai-briefing-desk/blob/main/AGENTS.md) — constraints, test commands and handoff
+- [Architecture](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/architecture.md) — module map, state transitions and API routes
+- [Maintenance tasks](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/maintenance.md) — Chinese prompts and verification matrix
+- [Runbook](https://github.com/ntwy/ai-briefing-desk/blob/main/RUNBOOK.md) — private deployment, updates, backup recovery and rollback
+- [Security](https://github.com/ntwy/ai-briefing-desk/blob/main/SECURITY.md) — trust boundaries and privacy
+- [Changelog](https://github.com/ntwy/ai-briefing-desk/blob/main/CHANGELOG.md) — behavior by version
+
+## Source entry points
+- [Disposable demo](https://github.com/ntwy/ai-briefing-desk/blob/main/demo.py) — synthetic stories on loopback, no real production worker
+- [Default feed list](https://github.com/ntwy/ai-briefing-desk/blob/main/sources.opml) — candidate feeds, not a live news archive
+- [Feed collection](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/collector.py) — parsing, incremental ingestion, scheduled collection
+- [Event grouping](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/events.py) — sources, classification, revisions and corrections
+- [Editor and jobs](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/editor.py) — decisions and version-bound leases
+- [HTTP and forms](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/web.py) — owner, Origin, CSRF, draft and backup endpoints
+- [Windows client](https://github.com/ntwy/ai-briefing-desk/blob/main/studio/client.py) — task verification and delivery
+- [Rendering](https://github.com/ntwy/ai-briefing-desk/blob/main/studio/render.py) — captioned video, posters and source notes
+- [Tests](https://github.com/ntwy/ai-briefing-desk/tree/main/tests) — synthetic fixtures, loopback requests and offline checks
+
+## Limits
+No automatic publishing, no complete X timeline collection, no real user data in the repository. Optional model analysis is off with zero budget by default. Public code does not establish the version, credentials or condition of any private installation.

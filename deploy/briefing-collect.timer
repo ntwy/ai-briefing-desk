@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Briefing - dispatch scheduled rounds, manual requests and catch-up
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+Persistent=true
+AccuracySec=5s
+Unit=briefing-collect.service
+
+[Install]
+WantedBy=timers.target

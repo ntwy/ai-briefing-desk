@@ -1,0 +1,27 @@
+[Unit]
+Description=AI Briefing - online backup to encrypted outbox
+ConditionPathExists=/etc/ai-briefing/backup.pub
+
+[Service]
+Type=oneshot
+User=briefdesk
+Group=briefdesk
+WorkingDirectory=/opt/ai-briefing/current
+Environment=BRIEF_PRODUCTION=1 BRIEF_DATA=/var/lib/ai-briefing PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+ExecStart=/opt/ai-briefing/current/.venv/bin/python -m briefing backup --key /etc/ai-briefing/backup.pub --out /var/lib/ai-briefing/outbox
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/ai-briefing
+UMask=0077
+MemoryMax=260M
+Nice=10
+TasksMax=12
+TimeoutStartSec=30min

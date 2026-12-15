@@ -1,0 +1,30 @@
+[Unit]
+Description=AI Briefing - optional single authorized analysis (manual only)
+ConditionPathExists=/etc/ai-briefing/budget.env
+ConditionPathExists=/etc/ai-briefing/openai.key
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=briefdesk
+Group=briefdesk
+WorkingDirectory=/opt/ai-briefing/current
+EnvironmentFile=/etc/ai-briefing/budget.env
+Environment=BRIEF_PRODUCTION=1 BRIEF_DATA=/var/lib/ai-briefing PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+LoadCredential=openai.key:/etc/ai-briefing/openai.key
+Environment=BRIEF_KEY_FILE=%d/openai.key
+ExecStart=/opt/ai-briefing/current/.venv/bin/python -m briefing analyze
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/ai-briefing
+UMask=0077
+MemoryMax=180M
+TimeoutStartSec=3min

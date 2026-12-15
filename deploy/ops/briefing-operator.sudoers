@@ -1,0 +1,3 @@
+# No editor, pager, general shell, package manager, file paths, passwords or wildcard arguments.
+Defaults:briefops env_reset, !setenv, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+briefops ALL=(root) NOPASSWD: /usr/bin/systemctl start briefing-backup.service, /usr/bin/systemctl restart briefing-web.service, /usr/bin/systemctl stop briefing-collect.timer, /usr/bin/systemctl start briefing-collect.timer

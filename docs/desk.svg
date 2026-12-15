@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="312" viewBox="0 0 1160 312" role="img" aria-labelledby="title desc">
+  <title id="title">开发者 AI 快报 · 从资料到今日稿</title>
+  <desc id="desc">虚构的本机演示里，五条资料整理为四个选题。作者核对原文后选定主线。正式制作由 Windows 在确认后执行。</desc>
+  <defs>
+    <g id="tick" fill="none" stroke="#244dc8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m0 8 6 6L18 1"/></g>
+    <g id="row"><rect width="172" height="21" rx="5" fill="#edf2fb"/><path d="M33 10h81m14 0h22" fill="none" stroke="#b6c6e1" stroke-width="5" stroke-linecap="round"/></g>
+    <g id="arrow" fill="none" stroke="#8096bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0h32m-9-9 9 9-9 9"/></g>
+    <g id="paper">
+      <rect width="113" height="115" rx="9" fill="#fff" stroke="#a1b8f7" stroke-width="2"/>
+      <path d="M17 23h54" stroke="#244dc8" stroke-width="8"/>
+      <path d="M17 44h78M17 58h58M17 72h70" stroke="#a7bbe6" stroke-width="5"/>
+      <path d="M17 94h34" stroke="#89d85b" stroke-width="6"/>
+    </g>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif;fill:#142549}
+      .en{font-size:14px;font-family:Arial,sans-serif;font-weight:700;letter-spacing:1.5px;fill:#46628f}
+      .label{font-size:24px;font-weight:700}.small{font-size:17px;fill:#566d91}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1158" height="310" rx="24" fill="#f3f6fd" stroke="#d6e1f4" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text class="en" x="143" y="40">01  /  RSS + ATOM</text>
+    <text class="en" x="422" y="40">02  /  TOPICS</text>
+    <text class="en" x="700" y="40">03  /  REVIEW</text>
+    <text class="en" x="1003" y="40">04  /  EXPORT</text>
+  </g>
+  <g transform="translate(78 83) rotate(-13 52 50)"><use href="#paper" x="-10" y="-11"/></g>
+  <g transform="translate(106 70) rotate(9 52 50)"><use href="#paper"/></g>
+  <g transform="translate(151 146)">
+    <circle r="35" fill="#1648d9"/>
+    <g fill="none" stroke="white" stroke-width="5" stroke-linecap="round">
+      <path d="M-14-15a29 29 0 0 1 29 29M-14-2A16 16 0 0 1 2 14"/>
+    </g><circle cx="-12" cy="12" r="4" fill="#b8f578"/>
+  </g>
+  <use href="#arrow" x="260" y="135"/>
+  <g transform="translate(322 69)">
+    <rect width="200" height="130" rx="14" fill="#fff" stroke="#bdceeb" stroke-width="2"/>
+    <g transform="translate(14 13)">
+      <use href="#row"/><use href="#row" y="28"/><use href="#row" y="56"/><use href="#row" y="84"/>
+      <g transform="translate(14 10)"><circle r="6" fill="#2458f5"/><circle cy="28" r="6" fill="#14ad99"/><circle cy="56" r="6" fill="#e79a23"/><circle cy="84" r="6" fill="#865deb"/></g>
+    </g>
+  </g>
+  <use href="#arrow" x="542" y="135"/>
+  <g transform="translate(610 67)">
+    <rect width="180" height="134" rx="13" fill="#1648d9"/>
+    <path d="M20 25h62" stroke="#fff" stroke-width="10"/>
+    <path d="M20 50h132m-132 16h103m-103 16h84" stroke="#9bb8fe" stroke-width="6"/>
+    <rect x="20" y="102" width="54" height="12" rx="6" fill="#b8f578"/>
+    <circle cx="154" cy="107" r="29" fill="#b8f578"/>
+    <use href="#tick" transform="translate(140 95) scale(1.55)"/>
+  </g>
+  <use href="#arrow" x="827" y="135"/>
+  <g transform="translate(903 79)">
+    <rect width="174" height="105" rx="12" fill="#112954"/>
+    <path d="M21 79h127" stroke="#56729b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M21 79h55" stroke="#b8f578" stroke-width="4" stroke-linecap="round"/><circle cx="76" cy="79" r="5" fill="#b8f578"/>
+    <path d="M69 23v39l34-20Z" fill="#fff"/>
+    <g transform="translate(144 29) rotate(8 30 42)">
+      <rect width="69" height="95" rx="8" fill="#fff" stroke="#adc4ec" stroke-width="2"/>
+      <rect x="9" y="10" width="51" height="41" rx="4" fill="#2458f5"/>
+      <circle cx="46" cy="24" r="6" fill="#b8f578"/><path d="m13 45 15-15 14 15" fill="#86a9ff"/>
+      <path d="M10 63h49M10 74h37M10 84h26" stroke="#91a7cd" stroke-width="4"/>
+    </g>
+  </g>
+  <g text-anchor="middle">
+    <text class="label" x="143" y="244">5 条示例资料</text><text class="small" x="143" y="277">保留链接与时间</text>
+    <text class="label" x="422" y="244">4 个选题</text><text class="small" x="422" y="277">同一事件，多条来源</text>
+    <text class="label" x="700" y="244">1 条主线</text><text class="small" x="700" y="277">作者核对并确认版本</text>
+    <text class="label" x="1003" y="244">视频和图文</text><text class="small" x="1003" y="277">接入工作站后制作</text>
+  </g>
+</svg>

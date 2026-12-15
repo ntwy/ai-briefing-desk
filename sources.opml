@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<opml version="2.0">
+  <head>
+    <title>开发者 AI 快报 · 订阅候选清单（2026-12-15）</title>
+    <dateCreated>Tue, 15 Dec 2026 05:25:00 +0000</dateCreated>
+  </head>
+  <body>
+    <outline text="01 · OpenAI 与 Codex" title="01 · OpenAI 与 Codex">
+      <outline text="OpenAI 官方新闻" title="OpenAI 官方新闻" type="rss" xmlUrl="https://openai.com/news/rss.xml" htmlUrl="https://openai.com/news/" description="一手发布，保留开发者相关内容。"/>
+      <outline text="Codex 官方更新日志" title="Codex 官方更新日志" type="rss" xmlUrl="https://learn.chatgpt.com/docs/changelog/rss.xml" htmlUrl="https://learn.chatgpt.com/docs/changelog" description="产品、开发工具与稳定版变更。"/>
+      <outline text="OpenAI Python SDK 版本" title="OpenAI Python SDK 版本" type="rss" xmlUrl="https://github.com/openai/openai-python/releases.atom" htmlUrl="https://github.com/openai/openai-python/releases" description="核对接口与 SDK 版本，按事件合并。"/>
+      <outline text="Sam Altman 个人博客" title="Sam Altman 个人博客" type="rss" xmlUrl="https://blog.samaltman.com/posts.atom" htmlUrl="https://blog.samaltman.com/" description="本人长文，和 X 动态分开。按原始发布日期筛选。"/>
+    </outline>
+    <outline text="02 · Anthropic 与 Claude" title="02 · Anthropic 与 Claude">
+      <outline text="Claude 平台更新日志" title="Claude 平台更新日志" type="rss" xmlUrl="https://platform.claude.com/docs/en/release-notes/feed.xml" htmlUrl="https://platform.claude.com/docs/en/release-notes/overview" description="核实 API、版本与停用日期。"/>
+      <outline text="Claude Code 版本" title="Claude Code 版本" type="rss" xmlUrl="https://github.com/anthropics/claude-code/releases.atom" htmlUrl="https://github.com/anthropics/claude-code/releases" description="开发工具变更和迁移注意事项。"/>
+      <outline text="Anthropic Python SDK 版本" title="Anthropic Python SDK 版本" type="rss" xmlUrl="https://github.com/anthropics/anthropic-sdk-python/releases.atom" htmlUrl="https://github.com/anthropics/anthropic-sdk-python/releases" description="关注破坏性变化和新接口。"/>
+    </outline>
+    <outline text="03 · Google 与 Gemini" title="03 · Google 与 Gemini">
+      <outline text="Google DeepMind 官方博客" title="Google DeepMind 官方博客" type="rss" xmlUrl="https://deepmind.google/blog/rss.xml" htmlUrl="https://deepmind.google/blog/" description="模型与研究成果。"/>
+      <outline text="Google AI 动态" title="Google AI 动态" type="rss" xmlUrl="https://blog.google/innovation-and-ai/technology/ai/rss/" htmlUrl="https://blog.google/innovation-and-ai/technology/ai/" description="只筛选开发者相关变化。"/>
+      <outline text="Google 开发者博客" title="Google 开发者博客" type="rss" xmlUrl="https://developers.googleblog.com/feeds/posts/default?alt=rss" htmlUrl="https://developers.googleblog.com/" description="可复现教程。缺少日期时用 GUID 识别新文章，不补造发布日期。"/>
+      <outline text="Google Gen AI Python SDK 版本" title="Google Gen AI Python SDK 版本" type="rss" xmlUrl="https://github.com/googleapis/python-genai/releases.atom" htmlUrl="https://github.com/googleapis/python-genai/releases" description="核对开发接口和迁移提示。"/>
+    </outline>
+    <outline text="04 · Grok" title="04 · Grok">
+      <outline text="xAI Python SDK 版本" title="xAI Python SDK 版本" type="rss" xmlUrl="https://github.com/xai-org/xai-sdk-python/releases.atom" htmlUrl="https://github.com/xai-org/xai-sdk-python/releases" description="仅跟踪 Python 版本，完整信息需另看 Grok 官方 release notes。"/>
+    </outline>
+    <outline text="05 · Meta Muse" title="05 · Meta Muse">
+      <outline text="Meta Newsroom" title="Meta Newsroom" type="rss" xmlUrl="https://about.fb.com/news/feed/" htmlUrl="https://about.fb.com/news/" description="建议按 Muse 和相关模型名过滤，搭配 Meta AI 博客。"/>
+      <outline text="Meta Newsroom 的 Muse 专题" title="Meta Newsroom 的 Muse 专题" type="rss" xmlUrl="https://about.fb.com/news/tag/muse/feed/" htmlUrl="https://about.fb.com/news/tag/muse/" description="专题标签可能不全，和 Meta Newsroom 交叉去重。"/>
+    </outline>
+    <outline text="06 · 第三方观察、测评和教程" title="06 · 第三方观察、测评和教程">
+      <outline text="Latent Space 与 AINews" title="Latent Space 与 AINews" type="rss" xmlUrl="https://latent.space/feed" htmlUrl="https://latent.space/" description="从摘要中发现 X 原帖链接，仅作线索，无法替代时间线。"/>
+      <outline text="Simon Willison 个人博客" title="Simon Willison 个人博客" type="rss" xmlUrl="https://simonwillison.net/atom/everything/" htmlUrl="https://simonwillison.net/" description="独立测试和开发者技巧。"/>
+      <outline text="Hugging Face 技术博客" title="Hugging Face 技术博客" type="rss" xmlUrl="https://huggingface.co/blog/feed.xml" htmlUrl="https://huggingface.co/blog" description="开源模型、评测方法与工具，文章观点需交叉核实。"/>
+    </outline>
+    <outline text="07 · 可选工具版本，注意过滤预发布" title="07 · 可选工具版本，注意过滤预发布">
+      <outline text="Codex CLI 版本（含预发布）" title="Codex CLI 版本（含预发布）" type="rss" xmlUrl="https://github.com/openai/codex/releases.atom" htmlUrl="https://github.com/openai/codex/releases" description="和 Codex 更新日志重复的条目应合并。"/>
+      <outline text="Gemini CLI 版本（含夜间版）" title="Gemini CLI 版本（含夜间版）" type="rss" xmlUrl="https://github.com/google-gemini/gemini-cli/releases.atom" htmlUrl="https://github.com/google-gemini/gemini-cli/releases" description="建议静音例行 nightly、alpha 和 preview 版本。"/>
+    </outline>
+  </body>
+</opml>

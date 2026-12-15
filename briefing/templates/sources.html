@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}信源管理{% endblock %}
+{% block main %}
+<div class="pagehead"><div><p class="kicker">每轮按优先级从高到低读取</p><h1>信源管理<small>{{enabled}} 个启用 · {{failed}} 个异常</small></h1></div>
+ <div class="row"><a class="btn quiet" href="/ops">运行记录</a>{{action('/source/0/fetch','全部补采','','refresh')}}</div></div>
+<div class="stack">
+ {% if running or latest_run and not latest_run.ended %}<div class="callout">采集任务{{'等待运行' if running else '正在执行'}}，稍后刷新查看结果。 <a href="/sources">刷新</a></div>{% endif %}
+ <section class="box">
+  <div class="row spread"><div class="row">{{icon('clock',17)}} <b>北京时间</b> {{clock.replace(',','　')}} <span class="dim">{{'已暂停' if paused else '本机仅手动' if local else '服务器计划'}}</span></div><a href="/ops" class="smalllink">更改采集时刻</a></div>
+  <hr><details><summary>添加 RSS / Atom 订阅</summary><form method="post" action="/source/0/add" class="formstack">{{token()}}
+    <div class="half"><label>名称<input name="name" placeholder="来源名称" maxlength="120" required></label>
+    <label>公开订阅地址<input name="url" placeholder="https://…" type="url" maxlength="2048" required></label></div>
+    <div class="row"><button>验证并添加</button><span class="sub">仅接收公开 HTTPS 地址。新增后可单独补采。</span></div>
+  </form></details>
+ </section>
+ <section class="workspace">
+  {% for s in sources %}
+   <div class="srcrow">
+    <details>
+     <summary>{{s.name}}<span class="{{'dim' if s.removed or not s.enabled else 'warn' if s.error else 'good' if s.last_ok else 'dim'}}">{{'已移除' if s.removed else '已暂停' if not s.enabled else s.last_state}}</span>{% if s.muted %}<span class="dim">静音</span>{% endif %}</summary>
+     <a class="url" href="{{s.url}}" target="_blank" rel="noopener noreferrer">{{s.url}}</a>
+     <p class="sub">{{s.note}} {% if s.final_url and s.final_url!=s.url %}实际读取 {{s.final_url}}{% endif %}</p>
+     {% if not s.removed %}
+     <form class="formstack spaced" action="/source/{{s.id}}/update" method="post">{{token()}}
+      <div class="formgrid">
+       <label>名称<input name="name" value="{{s.name}}" required maxlength="120"></label>
+       <label>优先级（0–100）<input name="priority" type="number" min="0" max="100" value="{{s.priority}}" required></label>
+       <label>仅保留任一关键词<input name="inc" value="{{s.include_words}}" placeholder="留空不限，逗号分隔" maxlength="300"></label>
+       <label>静音关键词<input name="exc" value="{{s.exclude_words}}" placeholder="多个词用逗号分隔" maxlength="300"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="muted" value="1" {% if s.muted %}checked{% endif %}>静音整个来源。保留资料，可在选题台“已静音”查看。</label>
+      <div><button>保存配置</button></div>
+     </form><hr>
+     <div class="row">
+      {{action('/source/'~s.id~'/toggle','暂停' if s.enabled else '恢复采集')}}
+      {% if s.enabled %}{{action('/source/'~s.id~'/fetch','单独补采','quiet','refresh')}}{% endif %}
+      <a href="/?src={{s.id}}" class="btn quiet">查看资料</a>
+      <form method="post" action="/source/{{s.id}}/remove" data-confirm="从采集清单移除并停止读取？原始资料将保留，稍后可恢复。">{{token()}}<button class="danger">移除</button></form>
+     </div>
+     {% else %}{{action('/source/'~s.id~'/restore','恢复此来源')}}{% endif %}
+     <hr>
+    </details>
+    {% if s.error %}<p class="warnline">{{s.error}}</p>{% endif %}
+    <div class="srcinfo"><span>优先级 {{s.priority}}</span><span>新增 {{s.last_added}} · 重复 {{s.last_repeat}} · 更正 {{s.last_changed}} · 跳过 {{s.last_skipped}}</span>
+    {% if s.enabled and not s.removed and not paused %}<span>{{'计划' if local else '下次'}} {{upcoming[0].strftime('%m-%d %H:%M')}}</span>{% endif %}</div>
+    <div class="srcinfo"><span>尝试 {{s.last_try|bj}}</span><span>成功 {{s.last_ok|bj}}</span><span>最新首发 {{s.latest|bj('%Y-%m-%d %H:%M')}}</span>{% if s.latest_update %}<span>条目更新 {{s.latest_update|bj('%Y-%m-%d %H:%M')}}</span>{% endif %}</div>
+   </div>
+  {% else %}{{empty('暂无订阅','可添加公开 RSS 或 Atom 订阅。')}}{% endfor %}
+ </section>
+ <p class="fine">每个来源首次最多收录 8 条，较早记录计入跳过。没有首发时间的 Atom 条目仅标示更新时间。HTTP 304 表示内容未变，不重复解析。</p>
+</div>
+{% endblock %}

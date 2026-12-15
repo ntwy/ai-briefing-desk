@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}核验 @{{p.author}}{% endblock %}
+{% block main %}
+<a href="/posts" class="back">{{icon('back',16)}} 返回原帖</a>
+<div class="cols">
+ <div class="stack">
+  <section class="box stack">
+   <div class="row spread"><h2>@{{p.author}}</h2><span class="{{'good' if p.state=='本人已核对' else 'dim'}}">{{p.state}}</span></div>
+   <div>{{outer(p.url,p.url)}}<p class="sub">{{p.method}} · 发现于 {{p.found|bj('%Y-%m-%d %H:%M')}}</p></div>
+   {% if peek and not peek.failed %}
+   <div class="callout"><b>X 官方嵌入预览 · @{{peek.author}}</b><p class="prose">{{peek.body}}</p>
+   <p class="sub">{{peek.date}} · {{outer(p.url,'到 X 核对原帖')}} · 仅显示文字，可能缺少媒体和上下文。未保存为证据。</p></div>
+   {% else %}
+   {% if peek %}<p class="callout amber">暂时没有可核对的预览，原有核验状态未改变。请手动打开原帖，检查作者、编号、日期和完整语境。</p>{% endif %}
+   <form method="post" action="/post/{{p.id}}/preview" class="formstack">{{token()}}
+    <div><button class="quiet" type="submit">查看 X 官方文字预览</button></div>
+    <span class="fine">点击后仅向 X Publish 发送该公开原帖链接，不发送你的登录信息。预览不会上传截图或改变核验状态。</span>
+   </form>
+   {% endif %}
+   {% if linked %}<div><h3>相关选题</h3>{% for e in linked %}<a class="track smalllink" href="/event/{{e.id}}">{{e.title}}</a>{% endfor %}</div>{% endif %}
+   <p class="callout">截图只用于核对原帖内容。涉及产品、版本或价格的说法还需对照官方文档或独立测试。</p>
+  </section>
+  <section class="box"><h2>原图与完整性</h2>
+   {% for shot in shots %}
+    <div class="track"><div class="row spread"><strong>原图 #{{shot.id}} · {{shot.width}} × {{shot.height}}</strong><span class="pill">{{shot.state}}</span></div>
+    <a href="/shot/{{shot.id}}" target="_blank" rel="noopener"><img class="thumb" src="/shot/{{shot.id}}" alt="待核实的原始截图 #{{shot.id}}"></a>
+    <span class="sub">截图 {{shot.captured|bj('%Y-%m-%d %H:%M')}} · {{shot.method}} {{shot.added|bj}}</span><p class="tinyhash">SHA-256　{{shot.sha}}</p></div>
+   {% else %}{{empty('没有原图','可打开原帖后手动截取，避免包含私人信息。')}}{% endfor %}
+   <form method="post" action="/post/{{p.id}}/upload" enctype="multipart/form-data" class="formstack">{{token()}}
+   <label>原始 PNG（最多 10 MiB）<input name="png" type="file" accept="image/png" required></label>
+   <label>实际截图时间（北京时间）<input type="datetime-local" name="captured" required></label><div><button class="quiet">上传并保存待核实原图</button></div></form>
+  </section>
+ </div>
+ <aside class="stack"><form class="box formstack" method="post" action="/post/{{p.id}}/assess">{{token()}}
+   <h2>本人核对</h2>
+   <label>核验结论<select name="state">{% for s in ['待核实','本人已核对','无法核实'] %}<option {% if p.state==s %}selected{% endif %}>{{s}}</option>{% endfor %}</select></label>
+   <label>对照原图<select name="shot"><option value="">尚未选择</option>{% for s in shots %}<option value="{{s.id}}" {% if s.state=='本人已核对' %}selected{% endif %}>#{{s.id}} · {{s.captured|bj}}</option>{% endfor %}</select></label>
+   <label>从原帖重新复制链接<input type="url" name="check_url" placeholder="核对作者与帖子 ID"></label>
+   <label>发帖时间（北京时间）<input type="datetime-local" name="posted" value="{{p.posted|bj('%Y-%m-%dT%H:%M') if p.posted else ''}}"></label>
+   <label>原帖正文<textarea name="body" maxlength="6000" rows="6">{{p.body}}</textarea></label>
+   <label>备注或无法核实的原因<textarea name="note" maxlength="500" rows="3">{{p.note}}</textarea></label>
+   <label class="check"><input type="checkbox" name="verified" value="yes">原帖、截图和录入的作者、编号、正文、日期一致。</label>
+   <label class="check"><input type="checkbox" name="visible" value="yes">已排除空白、删除、登录、验证、限流和上下文缺失。</label>
+   <button>保存核验结论</button>
+ </form></aside>
+</div>
+{% endblock %}

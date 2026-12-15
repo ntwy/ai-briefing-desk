@@ -1,0 +1,32 @@
+#!/bin/sh
+# Dedicated login shell as well as authorized_keys forced command.
+# Never invoke a shell on the operator's string. Every command is a literal.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+export LC_ALL=C SYSTEMD_PAGER=cat SYSTEMD_COLORS=0
+deny() { printf '%s\n' 'BRIEFING_OPERATOR_DENIED' >&2; exit 64; }
+[ "$#" -eq 2 ] && [ "$1" = '-c' ] && [ "$2" = '/usr/local/libexec/briefing-ops' ] || deny
+[ "$(id -un)" = 'briefops' ] || deny
+read -r win_ip vps_ip < /var/lib/briefing-operator/peers
+read -r src srcport dest destport <<EOF
+$SSH_CONNECTION
+EOF
+[ "$src" = "$win_ip" ] && [ "$dest" = "$vps_ip" ] && [ "$destport" = '22' ] || deny
+case "$SSH_ORIGINAL_COMMAND" in
+  status)
+    for service in briefing-web.service briefing-collect.timer briefing-backup.timer; do
+      state="$(/usr/bin/systemctl is-active "$service" || true)"
+      printf '%s %s\n' "$service" "$state"
+    done
+    /usr/bin/systemctl show briefing-web.service -p NRestarts -p MemoryCurrent
+    /usr/bin/sudo -n -l -- /usr/bin/systemctl start briefing-backup.service >/dev/null
+    printf '%s\n' BRIEFING_OPERATOR_OK
+    ;;
+  backup) /usr/bin/sudo -n -- /usr/bin/systemctl start briefing-backup.service ;;
+  restart-web) /usr/bin/sudo -n -- /usr/bin/systemctl restart briefing-web.service ;;
+  pause-dispatch) /usr/bin/sudo -n -- /usr/bin/systemctl stop briefing-collect.timer ;;
+  resume-dispatch) /usr/bin/sudo -n -- /usr/bin/systemctl start briefing-collect.timer ;;
+  *) deny ;;
+esac

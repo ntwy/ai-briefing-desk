@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}今日稿{% endblock %}
+{% macro version() %}{{token()}}<input type="hidden" name="version" value="{{i.version if i else 0}}">{% endmacro %}
+{% block main %}
+<div class="pagehead"><div><p class="kicker">{{i.day if i else today()}} · 每日最多一期</p><h1>{{'今日稿' if not i or i.day==today() else '往期稿件'}}{% if i %}<small>第 {{i.version}} 版</small>{% endif %}</h1></div>
+<div class="row">{% if i %}<span class="pill">{{i.stage}}</span>{% endif %}<a class="btn quiet" href="/">返回选题台</a></div></div>
+<div class="cols">
+<div class="stack">
+{% if not i %}
+ <section class="paper">{{empty('今天还没选主线','在选题台点击「加入今日稿」。第一条作为主线，还可添加一至两条快讯。')}}<div class="row pager"><a class="btn" href="/">去选题 {{icon('next',16)}}</a></div></section>
+{% elif i.stage=='已跳过' %}
+ <section class="paper">{{empty('今天不发布','没有安排制作任务，已保留原稿和历史。')}}
+ <form method="post" action="/draft/{{i.id}}/reopen">{{version()}}<button class="quiet">恢复为草稿</button></form></section>
+{% else %}
+ <section class="box">
+  <h2>选题顺序</h2>
+  {% for t in topics %}<div class="track">
+   <div class="row"><span class="cat {{t.category}}">{{('快讯 '+t.pos|string) if t.pos else '主线'}}</span>
+    {% if t.needs_review %}<span class="warn">需复核</span>{% endif %}<a href="/event/{{t.id}}"><b>{{t.title}}</b></a></div>
+   {% if t.personal %}<p class="prose">我的笔记　{{t.personal}}</p>{% endif %}
+   {% set lead=notes.get(t.id) %}
+   {% if lead and i.stage=='草稿' %}
+   <details class="spaced"><summary>中文导读 · {{lead.heading}}</summary>
+    <p class="prose">{{lead.intro}}</p><p class="sub">核对要点　{{lead.check}}</p>
+    <button class="quiet spaced" type="button" data-insert-note="{{lead.intro}}">把导语追加到草稿末尾</button>
+    <p class="fine">导读按公开摘要整理。请核对原文，修改并保存后再确认。</p>
+   </details>{% endif %}
+   <details class="spaced"><summary>制作将引用 {{citations[t.id]|length}} 条来源</summary>
+    {% for s in citations[t.id] %}<p class="prose">{{s.name}} · {{outer(s.url,s.title)}}</p>{% else %}<p class="warn">暂无有效来源</p>{% endfor %}
+   </details>
+   {% if i.stage=='草稿' %}<div class="row">
+   {% for op,name in [('main','设为主线'),('drop','移出稿件')] if t.pos or op=='drop' %}
+    <form method="post" action="/draft/{{i.id}}/{{op}}">{{version()}}<input name="event" type="hidden" value="{{t.id}}"><button class="add" data-requires-save>{{name}}</button></form>{% endfor %}</div>{% endif %}
+  </div>{% else %}<p class="sub spaced">请从选题台加入至少一个有来源的选题。</p>{% endfor %}
+ </section>
+ {% if i.stage=='草稿' %}
+ <section class="box">
+  {% if i.review_note %}<div class="callout amber">退回意见　{{i.review_note}}</div>{% endif %}
+  <form class="formstack" method="post" action="/draft/{{i.id}}/save" data-draft>{{version()}}
+  <label>稿件标题<input name="title" value="{{i.title}}" maxlength="140" required></label>
+  <label>正文与口播 <span class="counter" id="sc"></span><textarea data-count="sc" name="script" rows="13" maxlength="3000" placeholder="开头给出变化，再写依据和开发者影响。分段组织主线与快讯。">{{i.script}}</textarea></label>
+  <label>我的判断 <span class="counter">独立成段，可留空。制作时接在口播末尾。</span><textarea name="viewpoint" rows="4" maxlength="650">{{i.viewpoint}}</textarea></label>
+  <label>图文配文（建议 100–180 字） <span class="counter" id="cc"></span><textarea data-count="cc" name="caption" rows="4" maxlength="600">{{i.caption}}</textarea></label>
+  <label>制作形式<select name="mode"><option value="video">横屏视频与两版图文</option><option value="cards" {% if i.mode=='cards' %}selected{% endif %}>仅图文</option></select></label>
+  <div class="row spread"><button>保存新版本</button><span class="sub" id="save-note">上次保存 {{i.updated|bj}}</span></div>
+  </form></section>
+ {% else %}
+ <article class="paper"><h2>{{i.title}}</h2><p class="prose spaced">{{i.script}}</p>
+ {% if i.viewpoint %}<hr><h3>我的判断</h3><p class="prose">{{i.viewpoint}}</p>{% endif %}
+ <hr><h3>配文</h3><p class="prose">{{i.caption}}</p></article>
+ {% endif %}
+{% endif %}
+</div>
+<aside class="stack">
+ {% if i and i.stage=='草稿' %}
+ <section class="box stack"><h2>确认制作</h2>
+ <p class="sub">只制作你确认的版本。核对事实、观点与来源后，Windows 客户端才可领取。离线期间任务会保留。</p>
+ <form class="formstack" method="post" action="/draft/{{i.id}}/approve">{{version()}}<input type="hidden" name="proof" value="{{proof}}">
+ <label class="check"><input type="checkbox" name="confirm" value="yes" required>我确认第 {{i.version}} 版及其来源，授权制作{{'图文' if i.mode=='cards' else '视频与图文'}}。</label>
+ <button data-requires-save>确认第 {{i.version}} 版制作</button>
+ </form></section>
+ {% elif i and i.stage!='已跳过' %}
+ <section class="box stack"><h2>{{i.stage}}</h2><p class="sub">确认于 {{i.approved_at|bj('%Y-%m-%d %H:%M')}} · {{'仅图文' if i.mode=='cards' else '视频与图文'}}</p>
+ {% if job and job.result %}{% set result=job.result|fromjson %}<p class="prose">Windows 已导出，第 {{i.version}} 版{% if result.seconds %}，成片 {{result.seconds}} 秒{% endif %}。请在本机核对文件后审阅。</p><p class="tinyhash">清单 SHA-256　{{result.manifest}}</p>{% endif %}
+ {% if i.stage=='待审片' %}<form class="formstack" method="post" action="/draft/{{i.id}}/pass">{{version()}}<label>审阅意见<textarea name="note" rows="3"></textarea></label><div class="row"><button>审片通过</button><button class="quiet" formaction="/draft/{{i.id}}/return">退回修改</button></div></form>{% endif %}
+ {% if i.stage=='审片通过' %}<p class="callout">仅完成审核，需由本人手动发布。</p>{% endif %}
+ <a class="smalllink" href="/export/{{i.id}}">下载已确认的稿件 JSON</a>
+ <form method="post" action="/draft/{{i.id}}/reopen" data-confirm="原确认和任务将失效，是否继续？">{{version()}}<button class="quiet">撤销确认并改稿</button></form></section>
+ {% endif %}
+ {% if not i or i.stage in ['草稿','待领取','制作中','待审片'] %}
+ <details class="box"><summary>今天跳过</summary>
+ <form method="post" action="/draft/{{i.id if i else 0}}/skip" class="formstack">{{version()}}<label class="check"><input type="checkbox" name="confirm" value="yes" required>保留记录，撤销本期制作，不发布。</label><button class="danger" data-requires-save>确认跳过</button></form></details>
+ {% endif %}
+ {% if history %}<details class="box"><summary>修改与审核历史</summary>
+ {% for h in history %}{% set snap=h.snapshot|fromjson %}<details class="history"><summary>v{{h.version}} · {{h.reason}}<br><span class="sub">{{h.at|bj}}　{{h.stage}}</span></summary>
+ <b>{{snap.title}}</b><p class="prose">{{snap.script}}</p><p class="sub">{{snap.viewpoint}}</p><p class="sub">{{snap.caption}}</p></details>{% endfor %}</details>{% endif %}
+ <section class="box"><h3>近期稿件</h3>
+ {% for p in previous %}<a class="track" href="/draft/{{p.id}}"><b>{{p.title or p.stage}}</b><span class="sub">{{p.day}} · {{p.stage}}</span></a>{% else %}<p class="sub">保存后可在这里回看</p>{% endfor %}</section>
+</aside></div>
+{% endblock %}
