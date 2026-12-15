@@ -1,61 +1,119 @@
 {% extends "base.html" %}
-{% block title %}选题 #{{e.id}}{% endblock %}
+{% block title %}阅读选题 · {{e.id}}{% endblock %}
 {% block main %}
-<a class="back" href="/">{{icon('back',16)}} 返回选题台</a>
-<div class="cols">
+{% set main=items|first %}
+{% set note=(main.lead|fromjson) if main and main.lead else none %}
+{% set current=decision.verdict %}
+{% set busy=reading_ids.get('R'~main.id) if main else none %}
+{% set title=note.heading if note and e.title==main.title else e.title %}
+<div class="row spread crumb">
+ <a class="back" href="/#story-{{e.id}}" data-return="{{e.id}}">{{icon('back',16)}} 返回选题台</a>
+ <div class="row">{{action(url_for('change',eid=e.id,action='star'),'取消收藏' if e.star else '收藏','text-btn','star',0 if e.star else 1)}}
+ {{action(url_for('change',eid=e.id,action='archive'),'恢复' if e.archived else '归档','text-btn','',0 if e.archived else 1)}}</div>
+</div>
+<div class="cols reading-grid">
  <div class="stack">
- <article class="paper">
-  <div class="storymeta"><span class="cat {{e.category}}">{{cats[e.category]}}</span><span>选题 #{{e.id}} · 资料第 {{e.revision}} 版</span>{% if e.needs_review %}<span class="warn">待复核</span>{% endif %}</div>
-  <h1>{{e.title}}</h1>
-  <div class="row spaced">{% if not e.archived %}{{action(url_for('change',eid=e.id,action='topic'),'加入今日稿','','plus')}}{% endif %}
-  {{action(url_for('change',eid=e.id,action='star'),'取消收藏' if e.star else '收藏','quiet','star',0 if e.star else 1)}}
-  {{action(url_for('change',eid=e.id,action='archive'),'恢复' if e.archived else '归档','quiet','',0 if e.archived else 1)}}</div>
-  <hr><div class="row spread"><h2>原始资料</h2><span class="sub">{{items|length}} 条来源</span></div>
-  {% for item in items %}
-   <section class="origin">
-    <div class="row spread"><strong>{{item.name}}</strong>{{outer(item.url)}}</div>
-    {% if item.lead %}{% set note=item.lead|fromjson %}
-    <div class="callout spaced"><span class="sub">中文导读 · AI 根据订阅摘要整理，待核对</span>
-      <h3>{{note.heading}}</h3><p class="prose">{{note.intro}}</p><p class="prose"><b>核对要点　</b>{{note.check}}</p></div>
-    {% endif %}
-    {% if item.withdrawn %}<div class="callout amber">来源已标记撤回，不得作为制作依据。</div>{% endif %}
-    <h3 lang="en">{{item.title}}</h3>
-    <p class="prose">{{item.excerpt or '订阅中没有正文摘要，请打开原文。'}}</p>
-    <p class="sub">首发 {{item.published|bj('%Y-%m-%d %H:%M') if item.published else '未提供'}}　更新 {{item.modified|bj('%Y-%m-%d %H:%M')}}　发现 {{item.found|bj('%Y-%m-%d %H:%M')}}</p>
-    {% if item.note %}<p class="fine">{{item.note}}</p>{% endif %}
+ <article class="paper report">
+  <div class="storymeta"><span class="cat {{e.category}}">{{cats[e.category]}}</span>
+   {% if main %}<span class="src">{{main.name}}</span><time>{{(main.published or main.modified or main.found)|bj('%m-%d %H:%M')}} {{'发布' if main.published else '更新' if main.modified else '收录'}}</time>{% endif %}
+   {% if e.archived %}<span class="warn">已归档</span>{% endif %}</div>
+  <h1>{{title}}</h1>
+  {% if main and not main.withdrawn %}
+  <section class="digest">
+   <div class="row spread"><b>{{icon('spark',17)}} {{'示例导读' if demo_local else 'AI 导读'}}</b>
+    {% if note and ai_available and not busy %}<form action="/reading/{{e.id}}/guide" method="post" data-reading>{{token()}}<button class="text-btn subtle" title="只用本条公开标题和摘要，生成新版导读">{{icon('refresh',14)}} 重新整理</button></form>{% endif %}</div>
+   {% if note %}<p class="lead">{{note.intro}}</p>
+   {% if note.check %}<p class="limitation">{{note.check}}</p>{% endif %}
+   {% else %}
+    <p class="lead">{{'这条暂时只有标题，暂无正文摘要。' if not main.excerpt else '还没有中文导读。你可以先看下面的原文。'}}</p>
+    {% if not busy and ai_available %}<form class="spaced" action="/reading/{{e.id}}/guide" method="post" data-reading>{{token()}}
+     <button>{{icon('spark',16)}} 生成中文导读与翻译</button></form>{% endif %}
+   {% endif %}
+  </section>
+  {% if busy and busy.action=='guide' %}{{progress_read(busy,e.id)}}{% endif %}
+  {% if last_read and last_read.action=='guide' and last_read.error %}<p class="warnline">{{last_read.error}}</p>{% endif %}
+  <div class="originals" id="sources">
+   {% for item in items %}
+   {% set n=(item.lead|fromjson) if item.lead else none %}
+   <section class="source-entry" id="source-{{item.id}}">
+     <div class="row spread"><strong>{{item.name}}</strong>{{outer(item.url,'去原网站')}}</div>
+     {% if item.withdrawn %}<p class="warn">该来源已撤回</p>{% endif %}
+     {% if n and not loop.first %}<h3>{{n.heading}}</h3><p class="prose">{{n.intro}}</p>{% endif %}
+     {% if n and n.translation and n.translation!=n.intro %}
+     <details class="reader-more"><summary>{{'读中文摘译' if n.origin=='excerpt' else '读中文译文'}}</summary><p class="prose">{{n.translation}}</p><p class="fine">译自来源提供的标题和订阅摘要，完整上下文见原网站。</p></details>
+     {% endif %}
+     <details class="reader-more" {% if not n %}open{% endif %}><summary>查看原文摘录与时间</summary>
+       <h3>{{item.title}}</h3><p class="prose">{{item.excerpt or '来源没有提供正文摘要。'}}</p>
+       <p class="fine">首发 {{item.published|bj('%Y-%m-%d %H:%M')}}　更新 {{item.modified|bj('%Y-%m-%d %H:%M')}}　收录 {{item.found|bj('%Y-%m-%d %H:%M')}}</p>
+       {% if item.note %}<p class="fine">{{item.note}}</p>{% endif %}
+     </details>
    </section>
-   {% else %}<p class="sub spaced">这条资料已并入另一选题，查看下方修订记录。</p>{% endfor %}
+   {% endfor %}
+  </div>
+  <section class="fact-check" id="check">
+   <div class="row spread"><h2>原网站也这么说吗？</h2><span class="optional">可跳过</span></div>
+   <form class="verdicts" action="/reading/{{e.id}}/check" method="post" data-reading data-verdict>{{token()}}
+    <input type="hidden" name="revision" value="{{e.revision}}"><input type="hidden" name="previous" value="{{current}}">
+    {% for key,word in verdicts.items() %}<button class="quiet" name="verdict" value="{{key}}" aria-pressed="{{'true' if key==current else 'false'}}">{{word}}</button>{% endfor %}
+   </form>
+   <p class="fine" data-meaning>{{{'confirmed':'你已对过原文。','unclear':'写稿时会保留出处，提醒读者仍有疑问。','wrong':'暂停使用这条素材。再次点击「错误」可撤销。'}.get(current,'不需要核对时，直接往下看。选中后再点一次可撤销。')}}</p>
+  </section>
+  {% else %}<p class="callout amber">暂无可用原文。资料已被撤回或移到其他选题。</p>{% endif %}
  </article>
- <section class="box">
-  <div class="row spread"><h2>中文分析</h2><span class="{{'good' if ai_enabled else 'dim'}}">{{'已配置预算' if ai_enabled else '模型调用关闭'}}</span></div>
-  <p class="sub">来源与个人判断分开保存。仅将公开片段交给已授权的模型。</p>
-  {% for a in analyses %}<div class="track"><div class="row"><span class="pill">{{a.state}}</span><small>资料第 {{a.revision}} 版 · {{a.model}}</small></div><p class="prose">{{a.reply or a.error or '已入队，等待授权与可用额度。'}}</p></div>{% endfor %}
-  <div class="row spaced">{{action(url_for('change',eid=e.id,action='analyze'),'申请分析' if ai_enabled else '加入待分析队列','quiet','plus')}}<a class="smalllink" href="/ops">用量与停用</a></div>
+ {% if main and not main.withdrawn %}
+ <section class="box reading-box" id="analysis">
+  <div class="row spread"><h2>中文分析 <span class="optional">可选</span></h2>
+   {% if not busy and ai_available %}<form method="post" action="/reading/{{e.id}}/analyze" data-reading>{{token()}}
+    <button class="quiet">{{icon('spark',16)}} {{'重新分析' if deep else '深入分析'}}</button>
+   </form>{% endif %}
+  </div>
+  {% if deep %}<dl class="explanation">
+   {% for key,word in [('summary','具体变化'),('impact','影响到谁'),('example','举个例子'),('limit','还不知道什么')] %}
+   <dt>{{word}}</dt><dd>{{deep[key]}}</dd>{% endfor %}
+   </dl><div class="row"><span class="fine">依据</span>{% for item in items if 'R'~item.id in deep.refs %}<a class="smalllink" href="#source-{{item.id}}">{{item.name}}</a>{% endfor %}</div>
+  {% else %}<p class="sub">想弄懂它会影响谁、实际怎么用、有哪些限制，再点这里。</p>{% endif %}
+  {% if busy and busy.action=='analyze' %}{{progress_read(busy,e.id)}}{% endif %}
+  {% if last_read and last_read.action=='analyze' and last_read.error %}<p class="warnline">{{last_read.error}}</p>{% endif %}
+  {% if not ai_available %}<p class="fine">当前未启用工作站分析，不影响添加选题。</p>{% endif %}
+  {% if analyses %}<details class="reader-more"><summary>过去的分析记录</summary>{% for a in analyses %}<p class="prose">{{a.state}} · {{a.reply or a.error or '等待处理'}}</p>{% endfor %}</details>{% endif %}
  </section>
- <section class="box">
-  <div class="row spread"><h2>X 原帖线索</h2><span class="sub">{{posts|length}} 条</span></div>
-  <p class="sub">链接不代表已核验，需独立核对原帖和产品主张。</p>
-  {% for p in posts %}<div class="track"><div class="row spread"><a class="smalllink" href="{{url_for('post',pid=p.id)}}">@{{p.author}} · {{p.post_id}}</a><span class="{{'good' if p.state=='本人已核对' else 'dim'}}">{{p.state}}</span></div></div>{% endfor %}
-  <form action="/post/0/add" method="post" class="formstack spaced">{{token()}}<input type="hidden" name="event" value="{{e.id}}"><label>补充原帖<input type="url" name="url" required placeholder="https://x.com/作者/status/编号"></label><div><button class="quiet">保存线索</button></div></form>
- </section>
- {% if versions or prev %}<details class="box"><summary>原文更正与审核记录</summary>
- {% for r in versions %}{% set old=r.content|fromjson %}<div class="track"><b>{{r.at|bj}} · {{r.reason}}</b><p>{{old.title}}</p><p class="prose">{{old.excerpt}}</p>{{outer(old.url)}}</div>{% endfor %}
- {% for r in prev %}{% set old=r.content|fromjson %}<div class="track"><b>{{r.at|bj}} · 原第 {{old.revision}} 版</b><p>{{old.title}}</p><p class="sub">{{old.personal}}</p>{% for k,v in (old.fields|fromjson).items() if v %}<p class="sub">{{k}}　{{v}}</p>{% endfor %}</div>{% endfor %}
- </details>{% endif %}
- </div>
- <aside class="stack">
-  <section class="box">
-  <h2>核对资料</h2><p class="sub">能确认的再填。切换分类后保存，可查看该类专属字段。</p>
-  <form method="post" action="{{url_for('change',eid=e.id,action='edit')}}" class="formstack spaced">{{token()}}
+ <section class="box reading-box" id="judgment">
+  <div class="row spread"><h2>我的判断 <span class="optional">可选</span></h2><span data-note-state class="sub">{{'已保存' if e.personal}}</span></div>
+  <form action="/reading/{{e.id}}/opinion" method="post" data-reading data-opinion class="formstack spaced">{{token()}}
     <input type="hidden" name="revision" value="{{e.revision}}">
-    <label>选题标题<textarea rows="3" name="title" maxlength="360" required>{{e.title}}</textarea></label>
-    <label>资料分类<select name="category">{% for k,name in cats.items() %}<option value="{{k}}" {% if k==e.category %}selected{% endif %}>{{name}}</option>{% endfor %}</select></label>
-    {% set facts=e.fields|fromjson %}
-    {% for k in fields[e.category] %}<label>{{k}}{% if k in ['公司','版本','价格','发布日期','生效日期','适用版本','验证期限','模型版本'] %}<input name="f_{{k}}" value="{{facts.get(k,'')}}" maxlength="2000">{% else %}<textarea rows="2" name="f_{{k}}" maxlength="2000">{{facts.get(k,'')}}</textarea>{% endif %}</label>{% endfor %}
-    <label>我的个人判断<textarea name="personal" rows="4" placeholder="留空也可以。仅本人填写，不会发给模型。" maxlength="3000">{{e.personal}}</textarea></label>
-    <button>保存并标记已复核</button>
-    <p class="fine">改动事实或观点将撤销关联稿件的制作授权。</p>
-  </form></section>
+    <input type="hidden" name="note_hash" value="{{decision.note_hash}}">
+    <textarea name="personal" aria-label="我的判断" rows="3" placeholder="记下你赞同、怀疑，或者想讲给观众听的地方…" maxlength="3000">{{e.personal}}</textarea>
+    <div class="row spread"><label class="check"><input name="share" value="yes" type="checkbox" {% if decision.share %}checked{% endif %}>允许 AI 写稿时参考这段判断</label>
+     <button class="quiet">保存判断</button></div>
+  </form>
+  <p class="fine">默认仅自己可见。导读、中文分析和整期分析都不会收到这段话。</p>
+ </section>
+ <section class="box join-line">
+   <div><h2>放进这一期吗？</h2><p class="sub">已选 <span data-count-picks>{{basket.count}}</span> 条，随时可以移出。</p></div>
+   <div class="row">{% if not e.archived %}{{selection(e.id,current=='wrong')}}{% endif %}
+    <a href="/draft" class="smalllink">查看今日稿 {{icon('next',15)}}</a></div>
+ </section>
+ {% endif %}
+ <a class="back next-story" href="/#story-{{e.id}}" data-return="{{e.id}}">{{icon('back',16)}} 回到刚才的阅读位置</a>
+ </div>
+ <aside class="stack reading-rail">
+  <nav class="box outline" aria-label="本条选题">
+    <h3>阅读这条选题</h3>
+    <a href="#sources">来源与译文 <small>{{items|length}} 条</small></a>
+    <a href="#check">原文核对 <small data-check-label>{{verdicts.get(current,'可跳过')}}</small></a>
+    <a href="#analysis">中文分析 <small>{{'已生成' if deep else '可选'}}</small></a>
+    <a href="#judgment">我的判断 <small data-note-label>{{'已保存' if e.personal else '可选'}}</small></a>
+    <a class="primary-link" href="/draft">今日稿 · 已选 <span data-count-picks>{{basket.count}}</span> 条 {{icon('next',15)}}</a>
+  </nav>
+  <details class="box"><summary>原帖线索 · {{posts|length}}</summary>
+   <p class="fine">线索与可用原图分开，使用证据截图前请核对原帖。</p>
+   {% for p in posts %}<div class="track"><a class="smalllink" href="{{url_for('post',pid=p.id)}}">@{{p.author}} · {{p.post_id}}</a><p class="sub">{{p.state}}</p></div>{% endfor %}
+   <form action="/post/0/add" method="post" class="formstack spaced">{{token()}}<input type="hidden" name="event" value="{{e.id}}"><label>补充原帖<input type="url" name="url" required placeholder="https://x.com/…"></label><div><button class="quiet">保存线索</button></div></form>
+  </details>
+  {% if versions or prev %}<details class="box"><summary>原文更正记录</summary>
+   {% for r in versions %}{% set old=r.content|fromjson %}<div class="track"><b>{{r.at|bj}} · {{r.reason}}</b><p>{{old.title}}</p><p class="prose">{{old.excerpt}}</p>{{outer(old.url)}}</div>{% endfor %}
+   {% for r in prev %}{% set old=r.content|fromjson %}<div class="track"><b>{{r.at|bj}} · 第 {{old.revision}} 版</b><p>{{old.title}}</p><p class="sub">{{old.personal}}</p></div>{% endfor %}
+  </details>{% endif %}
   <details class="box"><summary>合并到同一事件</summary>
    <p class="sub">来源合并到目标选题。原来的笔记保留在归档记录里。合并前请核对两条资料是否指向同一件事。</p>
    <form class="formstack spaced" method="post" action="{{url_for('change',eid=e.id,action='merge')}}" data-confirm="确认将原始资料移入目标选题并重新复核？">{{token()}}<label>目标选题编号<input name="dest" type="number" min="1" required></label><button class="quiet">合并来源</button></form>

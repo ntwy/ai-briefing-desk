@@ -50,7 +50,8 @@ def upload(db,post,data,captured):
         tmp.replace(path)
     if digest(path.read_bytes())!=sha:
         raise Invalid('已有附件完整性校验失败')
-    if db.execute('SELECT id FROM shots WHERE sha=?',(sha,)).fetchone():
+    if (db.execute('SELECT id FROM shots WHERE sha=?',(sha,)).fetchone() or
+            db.execute('SELECT id FROM edition_images WHERE sha=?',(sha,)).fetchone()):
         raise Invalid('此原图已上传，不重复保存')
     db.execute("INSERT INTO shots(post,sha,captured,added,method,width,height) VALUES(?,?,?,?,?,?,?)",
                (post,sha,stamp,now(),'本人上传',w,h))

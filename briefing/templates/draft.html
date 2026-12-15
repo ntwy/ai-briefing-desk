@@ -7,12 +7,19 @@
 <div class="cols">
 <div class="stack">
 {% if not i %}
- <section class="paper">{{empty('今天还没选主线','在选题台点击「加入今日稿」。第一条作为主线，还可添加一至两条快讯。')}}<div class="row pager"><a class="btn" href="/">去选题 {{icon('next',16)}}</a></div></section>
+ <section class="paper">{{empty('今天还没选题','在选题台把想讲的新闻加入今日稿。选好后，在这里排顺序、分析和审稿。')}}<div class="row pager"><a class="btn" href="/">去选题 {{icon('next',16)}}</a></div></section>
 {% elif i.stage=='已跳过' %}
  <section class="paper">{{empty('今天不发布','没有安排制作任务，已保留原稿和历史。')}}
  <form method="post" action="/draft/{{i.id}}/reopen">{{version()}}<button class="quiet">恢复为草稿</button></form></section>
 {% else %}
  <section class="box">
+  {% if i.stage=='草稿' %}
+  <details class="callout"><summary>将这份手写稿转入多选编排</summary>
+    <form method="post" action="/edition/{{i.id}}/convert" class="formstack spaced">{{version()}}
+    <label class="check"><input type="checkbox" required name="confirm" value="yes">保留现有版本和选题。已保存的文字会存入历史，新稿从合并解读开始。未保存的输入请先保存。</label>
+    <div><button data-requires-save>保留历史并切换</button></div></form>
+  </details>
+  {% endif %}
   <h2>选题顺序</h2>
   {% for t in topics %}<div class="track">
    <div class="row"><span class="cat {{t.category}}">{{('快讯 '+t.pos|string) if t.pos else '主线'}}</span>

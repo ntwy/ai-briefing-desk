@@ -96,8 +96,10 @@ def check_snapshot(path):
         c.execute("PRAGMA trusted_schema=OFF")
         if c.execute("PRAGMA integrity_check").fetchall()!=[('ok',)] or c.execute("PRAGMA foreign_key_check").fetchone():
             raise Invalid("SQLite 完整性或外键检查未通过")
-        counts={t:c.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in TABLES}
-        attachments=sorted({r[0] for r in c.execute('SELECT sha FROM shots')})
+        extra = ('editions','edition_history','edition_requests','edition_images','editorial_choices','reading_requests') if c.execute('PRAGMA user_version').fetchone()[0] >= 3 else ()
+        counts={t:c.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in TABLES+extra}
+        query='SELECT sha FROM shots'+(' UNION SELECT sha FROM edition_images' if extra else '')
+        attachments=sorted({r[0] for r in c.execute(query)})
         if not all(re.fullmatch('[a-f0-9]{64}',h) for h in attachments):
             raise Invalid('截图索引无效')
         sample=c.execute("SELECT id,url,title,content_hash,excerpt FROM items ORDER BY random() LIMIT 1").fetchone()

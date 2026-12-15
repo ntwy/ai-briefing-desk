@@ -7,6 +7,24 @@
 <form method="post" action="{{url}}" class="inline">{{token()}}{% if val!='' %}<input type="hidden" name="{{key}}" value="{{val}}">{% endif %}<button class="{{cls}}">{% if ic %}{{icon(ic,16)}}{% endif %}{{name}}</button></form>
 {%- endmacro %}
 {% macro empty(title,sub='') -%}<div class="empty">{{icon('pages',32)}}<h3>{{title}}</h3>{% if sub %}<p>{{sub}}</p>{% endif %}</div>{%- endmacro %}
+{% macro progress_read(job,eid) -%}
+<form class="work-note" data-watch="/reading/{{job.id}}/state" data-reading action="/reading/{{eid}}/cancel" method="post">
+ {{token()}}<input type="hidden" name="job" value="{{job.id}}">
+ <span class="loader" aria-hidden="true"></span><span data-activity>{{'正在整理' if job.state=='running' else '等待本机 Codex'}} · {{ai_labels[job.action]}}</span>
+ <button class="text-btn">取消</button>
+</form>
+{%- endmacro %}
+{% macro selection(eid,wrong=false) -%}
+{% set picked=eid in basket.ids %}
+<form method="post" action="/event/{{eid}}/topic" class="inline" data-pick="{{eid}}">{{token()}}
+  <input type="hidden" name="batch" value="yes"><input type="hidden" name="day" value="{{basket.day}}">
+  <input type="hidden" name="select" value="{{'no' if picked else 'yes'}}">
+  <button class="add pick" aria-pressed="{{'true' if picked else 'false'}}" {% if wrong and not picked %}disabled{% endif %}>
+    <span class="pick-symbol" aria-hidden="true">{{'✓' if picked else '＋'}}</span>
+    <span class="pick-caption">{{'已加入今日稿' if picked else '已标错' if wrong else '加入今日稿'}}</span>
+  </button>
+</form>
+{%- endmacro %}
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -16,8 +34,10 @@
 <title>{% block title %}选题台{% endblock %} · 开发者 AI 快报</title>
 <link rel="icon" href="{{url_for('static',filename='mark.svg')}}">
 <link rel="stylesheet" href="{{url_for('static',filename='desk.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='edition.css')}}">
 <script defer src="{{url_for('static',filename='desk.js')}}"></script>
-</head><body>
+<script defer src="{{url_for('static',filename='edition.js')}}"></script>
+</head><body class="screen-{{request.endpoint}}" {% if desktop %}data-desk="/api/desk/presence"{% endif %}>
 <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
 <symbol id="i-pages" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M18 3l3 3-11 11-4 1 1-4z"/></symbol>
@@ -32,6 +52,11 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 4C9 10 7 12 2 13c5 1 7 3 8 9 1-6 3-8 8-9-5-1-7-3-8-9Z"/><path d="M19 2v6m-3-3h6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M6 15H4V4h11v2"/><rect x="9" y="9" width="12" height="12" rx="2"/></symbol>
 <symbol id="i-ok" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 10V4l-3 3a8 8 0 1 0 1 11M15 10h6"/></symbol>
 </svg>
@@ -40,15 +65,23 @@
   <a class="wordmark" href="{{url_for('index')}}"><img width="32" height="32" src="/static/mark.svg" alt=""><span>开发者 <b>AI</b> 快报</span></a>
   <nav class="sections" aria-label="主导航">
   {% for key,label,ic in [('index','选题台','pages'),('draft','今日稿','edit'),('posts','原帖','x'),('sources','信源','rss'),('ops','运行','ops')] %}
-    <a href="{{url_for(key)}}" {% if active==key %}aria-current="page"{% endif %}>{{icon(ic,17)}}<span>{{label}}</span>{% if key=='draft' and queued %}<em>{{queued}}</em>{% endif %}</a>
+    <a href="{{url_for(key)}}" {% if active==key %}aria-current="page"{% endif %}>{{icon(ic,17)}}<span>{{label}}</span>{% if key=='draft' %}<em data-count-picks {% if not basket.count %}hidden{% endif %}>{{basket.count}}</em>{% endif %}</a>
   {% endfor %}
   </nav>
-  <div class="identity">{{icon('lock',15)}} {{'仅本机' if local else '私网 · 本人'}}</div>
+  <div class="identity">{% if desktop %}<a href="/ops" data-online class="connection {{'on' if online}}">{{'Codex 已连接' if online else 'Codex 待连接'}}</a>{% else %}{{icon('lock',15)}} {{'本机演示' if demo_local else '仅本机' if local else '私网 · 本人'}}{% endif %}</div>
   </div>
 </header>
 <main class="wrap">
   {% for msg in get_flashed_messages() %}<div class="flash" role="status">{{icon('ok')}} {{msg}}</div>{% endfor %}
+  {% if active=='index' %}
+  <div class="pick-tray" data-tray {% if not basket.count %}hidden{% endif %}>
+   <div><b>已选 <span data-count-picks>{{basket.count}}</span> 条</b><span class="tray-hint">　切换分类、翻页，选择都会保留</span></div>
+   <a class="btn" href="/draft">查看今日稿 {{icon('next',15)}}</a>
+  </div>
+  {% endif %}
+  <div data-pick-alert role="status" aria-live="polite" class="pick-alert" hidden></div>
+  {% if desktop %}<form hidden id="desk-token">{{token()}}</form>{% endif %}
   {% block main %}{% endblock %}
 </main>
-<footer class="wrap foot"><span>开发者 AI 快报</span><span>北京时间 · 仅供本人审核 · 手动发布</span></footer>
+<footer class="wrap foot"><span>开发者 AI 快报</span><span>北京时间 · {{'虚构示例，不调用在线服务' if demo_local else '本人私网 · 手动发布' if not local else '本机预览'}}</span></footer>
 </body></html>

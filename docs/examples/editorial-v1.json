@@ -1,0 +1,27 @@
+{
+  "schema": "ai-briefing-desk.editorial.v1",
+  "issue": 7,
+  "version": 12,
+  "day": "2026-10-20",
+  "title": "断网也能听写，排队时间也能单独看了",
+  "caption": "两条虚构的开发者快讯。一条讲出发前怎样准备离线听写，另一条讲如何看懂一次请求的耗时。",
+  "export": [
+    {
+      "heading": "提前准备语音包",
+      "voice": "纸舟桌面版能离线听写了。出门前，记得先把语音包下载好。",
+      "visual": "用文字依次呈现桌面版、预下载、断网听写三个条件。",
+      "event": 11,
+      "url": "https://example.org/fictional/lantern",
+      "image": null
+    },
+    {
+      "heading": "时间花在哪里",
+      "voice": "另一条消息来自枫叶工具包。现在，排队花了多久、生成花了多久，可以分开看了。",
+      "visual": "左右并列显示排队和生成两个阶段，不添加性能数据。",
+      "event": 29,
+      "url": "https://example.org/fictional/maple",
+      "image": null
+    }
+  ],
+  "fingerprint": "aa74497dc4a9b4e9b1b4ff810077a737190b3bdfaaba7405147d01399af6d0cd"
+}

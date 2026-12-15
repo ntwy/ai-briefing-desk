@@ -22,10 +22,10 @@ STORIES = (
      '首批仅支持桌面版，需要先下载语音包。手机端尚无上线日期。'),
     (3, 'review', '实测两种听写方式，嘈杂环境下谁更准？',
      '演练记录只使用同一段一分钟录音。换成多人对话，结论可能会不同。'),
-    (2, 'guide', '教程：如何在出差前验证离线听写',
-     '先准备一段无敏感内容的录音，断网后转写，再对照原稿检查专有名词。'),
-    (3, 'forecast', '展望：本地语音识别会进入会议室吗？',
-     '这是作者的预测。下一步可以跟踪设备要求、多人识别效果和试点反馈。'),
+    (2, 'guide', '教程：先用十行数据试跑新的 Python 接口',
+     '先用十行虚构数据试跑，核对返回的字段名、顺序和空值，再考虑处理整张表。'),
+    (3, 'forecast', '展望：小模型会住进家用路由器吗？',
+     '作者设想把小模型放在路由器上做家庭设备问答。现有材料没有功耗测试，也没有产品计划。'),
 )
 
 
@@ -44,6 +44,11 @@ def seed():
                             url='https://example.org/' + slug, published=published, modified=None)
                 store_item(db, src, item, stamp)
             put(db, 'paused', '1')
+            from briefing import reader
+            from demo_replies import simulate
+            jid=reader.queue(db,'guide',ids=['R'+str(n) for n in range(1,len(STORIES)+1)])
+            task=db.execute('SELECT * FROM reading_requests WHERE id=?',(jid,)).fetchone()
+            reader.finish(db,task,simulate(reader.unpack(task)))
 
 
 @contextmanager
@@ -58,6 +63,8 @@ def preview(port=8768):
             os.environ.update(BRIEF_DATA=tmp, BRIEF_ALLOW_API='off')
             seed()
             app = create_app(local=True, port=port)
+            from demo_replies import simulate
+            app.config['EDITION_DEMO'] = simulate
 
             @app.before_request
             def demo_limits():
@@ -67,7 +74,7 @@ def preview(port=8768):
                     allowed = {'star', 'archive', 'topic', 'edit', 'merge'}
                     if request.endpoint == 'change' and request.view_args['action'] in allowed:
                         return
-                    if request.endpoint == 'edit_draft':
+                    if request.endpoint in ('edit_draft', 'edition_action','reading_action'):
                         return
                     raise Invalid('演示只开放选题与稿件编辑，未连接外部服务。')
                 if request.endpoint in {'index', 'event', 'draft', 'sources', 'posts', 'ops'}:

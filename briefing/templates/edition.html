@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}{{i.day}} · {{'本期定稿' if plan.step=='proof' else '今日稿'}}{% endblock %}
+{% macro version() -%}{{token()}}<input type="hidden" name="version" value="{{i.version}}">{%- endmacro %}
+{% macro run(kind,caption) -%}
+<input type="hidden" name="kind" value="{{kind}}">
+{% if demo_response or station_allowed %}
+ <input type="hidden" name="channel" value="{{'demo' if demo_response else 'station'}}">
+ {% if kind=='explain' %}
+ <button name="next" value="write" formaction="/edition/{{i.id}}/request" {% if ai_stopped %}disabled{% endif %}>{{icon('spark',16)}} {{caption}}</button>
+ <button class="quiet" name="next" value="read" formaction="/edition/{{i.id}}/request" {% if ai_stopped %}disabled{% endif %}>只看整期分析</button>
+ {% else %}
+ <button name="next" value="review" formaction="/edition/{{i.id}}/request" {% if ai_stopped %}disabled{% endif %}>{{icon('spark',16)}} {{caption}}</button>
+ {% endif %}
+{% else %}
+ <button name="channel" value="manual" formaction="/edition/{{i.id}}/request">{{icon('copy',16)}} 准备{{actions[kind]}}材料</button>
+{% endif %}
+{%- endmacro %}
+{% macro reset(to,label) -%}
+<form method="post" action="/edition/{{i.id}}/back" data-confirm="返回后，这一步之后的内容将收进历史记录。确定继续？" data-version-action>
+ {{version()}}<input type="hidden" name="step" value="{{to}}"><input type="hidden" name="confirm" value="yes">
+ <button class="text-btn">{{icon('back',14)}} {{label}}</button>
+</form>
+{%- endmacro %}
+{% macro shot(key,credit='') -%}
+<a class="photo" href="/edition/{{i.id}}/image/{{key}}" target="_blank" rel="noopener noreferrer"><img alt="已核对截图 {{key}}" loading="lazy" src="/edition/{{i.id}}/image/{{key}}"><span>{{key}} · {{credit}} {{icon('external',13)}}</span></a>
+{%- endmacro %}
+{% macro reference(key) -%}
+{% set ref=refs.get(key) %}
+{% if ref %}<a class="ref-chip" href="{{ref.url}}" target="_blank" rel="noopener noreferrer nofollow" title="{{ref.title}}">{{ref.name}} {{icon('external',13)}}</a>{% endif %}
+{%- endmacro %}
+{% macro scene(s) -%}
+{% set src=refs[s.ref] %}
+<section class="box scene" id="scene-{{s.id}}" data-scene="{{s.id}}" data-choice="{{s.decision}}">
+ <div class="row spread scene-top"><span class="eyebrow">镜头 {{s.id[1:]}}　{{reference(s.ref)}}</span>
+  <span class="scene-state" data-scene-state>{{{'keep':'已保留','revise':'待改写','drop':'已移出','pending':'待审'}[s.decision]}}</span>
+ </div>
+ <label class="shot-heading"><input name="heading_{{s.id}}" aria-label="镜头 {{s.id[1:]}} 标题" maxlength="32" value="{{s.heading}}" required></label>
+ <label class="voice-label">口播
+  <textarea name="voice_{{s.id}}" data-voice rows="3" maxlength="300" required>{{s.voice}}</textarea>
+ </label>
+ {% if s.previous %}<details class="reader-more diff" open><summary>上一版口播</summary><p class="prose">{{s.previous}}</p>
+ {% if s.previous_feedback %}<p class="fine">上次意见　{{s.previous_feedback}}</p>{% endif %}</details>{% endif %}
+ <label class="spaced">画面怎么拍
+  <textarea name="visual_{{s.id}}" rows="2" maxlength="180" required>{{s.visual}}</textarea>
+ </label>
+ <div class="evidence-line">
+   <div class="row spread"><strong>证据截图</strong><a class="smalllink" href="#attachments" data-open-source="{{s.ref}}">{{'补充截图' if s.ref.startswith('R') else '查看原帖'}} {{icon('next',14)}}</a></div>
+   <p class="fine">{{src.title}}</p>
+   {% if src.images %}
+   <div class="photo-strip">{% for image in src.images %}<div>{{shot(image.id,image.credit)}}
+    <label class="check"><input type="radio" name="evidence_{{s.id}}" value="{{image.id}}" {% if s.image==image.id and s.evidence=='use' %}checked{% endif %}>采用此图{% if s.image==image.id and s.evidence=='pending' %} · AI 提议{% endif %}</label>
+   </div>{% endfor %}</div>
+   {% else %}<p class="fine">还没有核过的原图。可以补一张，也可以只用文字画面。</p>{% endif %}
+   <div class="row options">{% for v,name in [('omit','不用截图'),('need','稍后补图'),('pending','待决定')] %}
+    <label class="check"><input type="radio" name="evidence_{{s.id}}" value="{{v}}" {% if s.evidence==v %}checked{% endif %}>{{name}}</label>{% endfor %}
+   </div>
+ </div>
+ <div class="scene-bottom">
+   <div class="verdicts" role="group" aria-label="镜头 {{s.id[1:]}} 的决定">
+    {% for v,word in [('keep','保留'),('revise','让 AI 改'),('drop','删除'),('pending','待审')] %}
+    <label class="choice {{v}}"><input type="radio" name="decision_{{s.id}}" value="{{v}}" {% if s.decision==v %}checked{% endif %}><span>{{word}}</span></label>
+    {% endfor %}
+   </div>
+   <label class="feedback">给这一段的修改意见
+     <textarea name="feedback_{{s.id}}" rows="2" maxlength="500" placeholder="{{'演示可填「短一点」或「改成：你的新口播」' if demo_response else '例如，第一句保留，后面太像广告，改成一句具体的例子。'}}">{{s.feedback}}</textarea>
+   </label>
+   <p class="fine dropped">本段和配图不进定稿。可以点「保留」找回来，请同时检查标题和整期配文。</p>
+ </div>
+</section>
+{%- endmacro %}
+{% block main %}
+{% set phase=plan.step %}
+{% set steps=[('pick','选素材'),('read','整期分析'),('review','审稿'),('proof','定稿')] %}
+{% set pos=['pick','read','review','proof'].index(phase) %}
+<div class="pagehead">
+ <div><p class="kicker">{{i.day}}　·　第 {{i.version}} 版</p>
+ <h1>{{'今日稿' if i.day==today() else '往期稿件'}} <small>{{topics|length}} 条选题</small></h1></div>
+ <a class="btn quiet" href="/">{{icon('back',15)}} 返回选题台</a>
+</div>
+<ol class="flow" aria-label="成稿进度">{% for key,label in steps %}
+ <li class="{{'passed' if loop.index0<pos}}" {% if phase==key %}aria-current="step"{% endif %}><span>{{icon('ok',15) if loop.index0<pos else loop.index}}</span>{{label}}</li>
+{% endfor %}</ol>
+<div class="cols issue-layout">
+<div class="stack">
+{% if stale %}
+ <section class="box formstack"><h2>素材有更新，上一版已经保留</h2>
+  <p>来源、核对结果或已分享的判断发生了变化。请重新选择要讲的内容。</p>{{reset('pick','重新选题')}}
+ </section>
+{% elif pending %}
+ <section class="box formstack">
+  <div class="row spread"><h2>{{actions[pending.action]}}</h2><span class="pill">{{'手动交给 AI' if pending.channel=='manual' else 'Windows · Codex'}}</span></div>
+  {% if prompt %}
+   <p>请先检查下面的内容。确认这次要交给 AI 的材料后，复制过去，再把完整结果贴回来。</p>
+   <textarea id="manual-prompt" aria-label="本轮材料" readonly rows="8">{{prompt}}</textarea>
+   <div><button class="quiet" data-copy="manual-prompt" type="button">{{icon('copy',16)}} 复制材料</button></div>
+   <form action="/edition/{{i.id}}/import" method="post" class="formstack" data-version-action>{{version()}}
+     <input type="hidden" name="job" value="{{pending.id}}">
+     <label>AI 返回的 JSON<textarea name="response" rows="6" maxlength="110000" required></textarea></label>
+     <div><button>检查并导入</button></div>
+   </form>
+  {% else %}
+   <div class="work-note" data-watch="/edition/{{i.id}}/state" data-job="{{pending.id}}">
+     <span class="loader"></span><span data-activity>{{'正在处理选中的资料' if pending.state=='running' else '已排队，等待本机 Codex'}}</span>
+   </div>
+   {% if pending.auto_write %}<p class="sub">分析完成后会接着写脚本，写完自动回到审稿页。</p>{% endif %}
+   <p class="sub">可以离开此页。请保持这台 Windows 在线。如果长时间未连接，重新打开快报专用窗口。</p>
+  {% endif %}
+  <form action="/edition/{{i.id}}/cancel" method="post" data-version-action>{{version()}}<input type="hidden" name="job" value="{{pending.id}}"><button class="quiet">取消本轮，保留原稿</button></form>
+ </section>
+{% else %}
+ {% if last and last.state in ('failed','outdated') and last.error %}<div class="callout amber">{{last.error}}</div>{% endif %}
+ {% if ai_stopped %}<div class="callout amber">AI 已暂停。你仍然可以编辑已有内容。</div>{% endif %}
+ {% if phase=='pick' %}
+  <section class="box list-box">
+    <div class="row spread"><h2>这一期讲什么</h2>{% if i.day==today() %}<a class="smalllink" href="/">{{icon('plus',15)}} 继续选题</a>{% endif %}</div>
+    <p class="sub">按你喜欢的顺序排好。每条新闻会分开讲，再串成一期。</p>
+    {% for t in topics %}
+    <div class="ordered-story">
+     <span class="order-num">{{'%02d'|format(loop.index)}}</span>
+     <div class="ordered-body"><h3><a href="/event/{{t.id}}">{{t.headline}}</a></h3>
+      {% if t.lead %}<p class="sub">{{t.lead.intro}}</p>{% endif %}
+      <div class="row ref-line">{% for ref in refs.values() if ref.event==t.id %}{{reference(ref.id)}}{% endfor %}
+       {% if t.verdict %}<span class="{{'good' if t.verdict=='confirmed' else 'warn'}}">{{verdicts[t.verdict]}}</span>{% endif %}
+       {% if t.shared %}<span class="pill">写稿可参考你的判断</span>{% endif %}
+      </div>
+     </div>
+     <form method="post" action="/edition/{{i.id}}/move" class="order-controls" data-version-action>{{version()}}
+       <input type="hidden" name="event" value="{{t.id}}">
+       {% for op,label,ic,disabled in [('up','上移','up',loop.first),('down','下移','down',loop.last),('remove','移出','close',false)] %}
+       <button name="direction" class="icon-btn" value="{{op}}" title="{{label}}" aria-label="{{label}}第 {{t.pos+1}} 条" {% if disabled %}disabled{% endif %}>{{icon(ic,15)}}</button>
+       {% endfor %}
+     </form>
+    </div>
+    {% else %}{{empty('还没选素材','在选题台把想讲的新闻加入今日稿。')}}{% endfor %}
+    {% if topics %}<form id="assemble" class="run-row" action="/edition/{{i.id}}/request" method="post" data-version-action>{{version()}}
+      <div class="row">{{run('explain','合并分析并写稿')}}</div>
+      <p class="fine">{{'使用虚构示例，在本机演示流程。' if demo_response else '只分析入选的公开摘要。写稿时才会参考你主动分享的判断，原图留在私网。'}}</p>
+    </form>{% endif %}
+  </section>
+ {% elif phase=='read' %}
+  <form method="post" action="/edition/{{i.id}}/scope" class="stack" data-edit data-version-action>{{version()}}
+    <div class="box"><p class="eyebrow">整期导读</p><p class="lead">{{doc.summary}}</p></div>
+    {% for b in doc.blocks %}
+    <section class="box"><div class="row spread"><h2>{{loop.index}}. {{b.heading}}</h2>
+     <label class="check"><input name="include_{{b.id}}" type="checkbox" value="yes" {% if b.include %}checked{% endif %}>写进稿子</label></div>
+     <dl class="explanation"><dt>发生了什么</dt><dd>{{b.facts}}</dd><dt>影响</dt><dd>{{b.why}}</dd><dt>还不确定</dt><dd>{{b.caution}}</dd></dl>
+     <div class="row">{% for rid in b.refs %}{{reference(rid)}}{% endfor %}</div>
+    </section>{% endfor %}
+    <div class="box row"><button class="quiet">保存取舍</button>{{run('write','生成脚本和口播')}}</div>
+  </form>
+ {% elif phase=='review' %}
+  <form method="post" action="/edition/{{i.id}}/scenes" class="stack" data-version-action data-edit data-screenplay>{{version()}}
+   <div class="box formstack intro-box">
+     <div class="row spread"><span class="eyebrow">第 {{doc.round}} 轮审稿</span>
+       <span class="sub" data-total-text></span></div>
+     <label>本期标题<input maxlength="140" name="title" required value="{{doc.title}}"></label>
+     <details class="synopsis"><summary>查看整期分析</summary><p class="prose">{{doc.summary}}</p>
+     {% for b in doc.blocks if b.include %}<h3>{{b.heading}}</h3><p class="prose">{{b.facts}} {{b.why}}</p><p class="sub">{{b.caution}}</p>{% endfor %}</details>
+     <div class="row view-switch" data-preview-switch hidden>
+      <button type="button" data-view="storyboard" aria-pressed="true">逐镜审稿</button>
+      <button type="button" data-view="narration" aria-pressed="false">连读口播</button>
+     </div>
+   </div>
+   <div class="paper narration" data-narration hidden><div class="row spread"><h2>连起来读一遍</h2><button type="button" class="text-btn" data-copy="readthrough">{{icon('copy',15)}} 复制口播</button></div>
+     <p class="sub">点一段文字，回到对应的分镜和证据。已删的段落会跳过。</p><div data-reading-lines></div>
+     <textarea id="readthrough" readonly hidden></textarea>
+   </div>
+   <div data-shots class="stack">{% for s in doc.scenes %}{{scene(s)}}{% endfor %}</div>
+   <section class="box formstack" id="caption">
+    <label>整期配文<textarea name="caption" rows="4" maxlength="600" required>{{doc.caption}}</textarea></label>
+    {% if doc.prior_caption %}<details class="reader-more"><summary>对照上一版配文</summary><p class="prose">{{doc.prior_caption}}</p></details>{% endif %}
+    <div class="row spread">
+     <p class="sub {{'attention' if changed_copy}}" data-consistency data-stale="{{'yes' if changed_copy else 'no'}}">{{'口播有变动，请检查配文里有没有遗漏或多余的内容。' if changed_copy else '定稿前，再看一遍开头、过渡和配文。'}}</p>
+     {% if demo_response or station_allowed %}<button name="next" value="caption" class="text-btn" formaction="/edition/{{i.id}}/request" {% if ai_stopped %}disabled{% endif %}>{{icon('refresh',15)}} 按现有口播重写配文</button>{% endif %}
+    </div>
+   </section>
+   <section class="box formstack" id="decide">
+     <div class="row spread"><h2>本轮决定</h2><span class="sub" data-review-count></span></div>
+     <div class="row"><button class="quiet">保存这版</button>{{run('revise','只改标记的段落')}}</div>
+     <p class="fine">AI 只能改选了「让 AI 改」且写了意见的段落。已保留的文字和截图不会被重写。</p>
+     <div class="row spread last-line"><button type="button" data-keep-rest class="text-btn" hidden>{{icon('ok',16)}} 保留其余待审段落</button>
+       <button class="ink-btn" name="finish" value="yes" formaction="/edition/{{i.id}}/prepare">确认定稿 {{icon('next',15)}}</button></div>
+     <p class="sub">本轮到定稿为止，不会制作或发布视频。</p>
+   </section>
+  </form>
+ {% else %}
+  <section class="paper final-copy">
+    <div class="row spread"><span class="good">{{icon('ok',15)}} 已定稿</span><button class="text-btn" data-copy="copy-final" type="button">{{icon('copy',15)}} 复制口播</button></div>
+    <h1>{{doc.title}}</h1>
+    <textarea readonly hidden id="copy-final">{{i.script}}</textarea>
+    {% for s in doc.scenes if s.decision=='keep' %}
+    <section class="proof-line"><h3>{{loop.index}}. {{s.heading}}</h3>
+      <p class="lead">{{s.voice}}</p>
+      <div class="visual"><p>{{s.visual}}</p>{{reference(s.ref)}}
+      {% if s.evidence=='use' %}{{shot(s.image,doc.export[loop.index0].image.credit)}}{% else %}<span class="fine">文字画面</span>{% endif %}</div>
+    </section>{% endfor %}
+    <h3>整期配文</h3><p class="prose">{{doc.caption}}</p>
+    <p class="callout spaced">已保存这版文字和用图决定。当前没有制作或发布任务。</p>
+    <div class="row spread spaced">{{reset('review','返回审稿再改一轮')}}
+     <a href="/edition/{{i.id}}/export/{{i.version}}" class="btn quiet" download>{{icon('down',15)}} 导出定稿 JSON</a>
+    </div>
+    <p class="fine">导出只含这一版保留的文字、来源和已选截图的编号摘要。文件不会启动制作。</p>
+  </section>
+ {% endif %}
+{% endif %}
+</div>
+<aside class="stack issue-side">
+ {% if phase=='pick' and topics and not pending %}
+  <section class="box assemble-quick">
+   <h3>这一期选了 {{topics|length}} 条</h3>
+   <p class="sub">确认顺序后，直接生成一份分镜、口播和配文初稿。</p>
+   {% if demo_response or station_allowed %}
+    <button class="full" form="assemble" name="next" value="write" {% if ai_stopped %}disabled{% endif %}>{{icon('spark',16)}} 开始写稿</button>
+    <button class="text-btn" form="assemble" name="next" value="read" {% if ai_stopped %}disabled{% endif %}>先看整期分析 {{icon('next',14)}}</button>
+   {% else %}<a href="#assemble" class="btn full">查看下一步 {{icon('next',14)}}</a>{% endif %}
+   <p class="fine">{{'仅试用示例，无在线请求。' if demo_response else '核对和个人判断都可跳过。'}}</p>
+  </section>
+ {% endif %}
+ {% if phase=='review' and not stale and not pending %}
+  <section class="box toc"><h3>分镜目录</h3>
+    {% for s in doc.scenes %}<a data-to="{{s.id}}" href="#scene-{{s.id}}"><span>{{'%02d'|format(loop.index)}}</span><b>{{s.heading}}</b><i></i></a>{% endfor %}
+    <a class="smalllink" href="#caption">整期配文</a>
+    <a class="btn full" href="#decide">本轮决定 {{icon('down',15)}}</a>
+  </section>
+ {% endif %}
+ {% if phase!='proof' and not stale and not pending and refs %}
+  <details class="box" id="attachments"><summary>添加证据截图</summary>
+   <p class="fine">只接受你核对过的真实 PNG。先保存审稿进度，再添加原图。</p>
+   <form method="post" enctype="multipart/form-data" class="formstack spaced" action="/edition/{{i.id}}/attach" data-version-action>{{version()}}
+    <label>截图来自<select name="ref" required>{% for r in refs.values() if r.id.startswith('R') %}<option value="{{r.id}}">{{r.id}} · {{r.name}} · {{r.title|truncate(32)}}</option>{% endfor %}</select></label>
+    <label>来源署名<input name="credit" required maxlength="90"></label>
+    <label>截图时间（北京）<input name="captured" type="datetime-local" value="{{local_now}}" required></label>
+    <label>选择原图<input type="file" name="png" accept="image/png" required></label>
+    <label class="check"><input type="checkbox" required name="verified" value="yes">我已核对截图、原文、使用范围和隐私</label>
+    <div><button class="quiet">保存原图</button></div>
+   </form>
+   {% for r in refs.values() if r.images %}<div class="track">{{reference(r.id)}}{% for im in r.images %}{{shot(im.id,im.credit)}}{% endfor %}</div>{% endfor %}
+   {% for r in refs.values() if r.id.startswith('X') %}<p>{{reference(r.id)}}</p>{% endfor %}
+  </details>
+ {% endif %}
+ {% if phase!='pick' and not stale and not pending %}
+  <details class="box"><summary>调整上一步</summary>
+   <p class="fine">已保存的版本会留在历史里。</p>
+   {% if phase in ('review','proof') %}{{reset('read','重新选择要点')}}{% endif %}
+   {{reset('pick','重新选题')}}
+  </details>
+ {% endif %}
+ <details class="box"><summary>版本与往期</summary>
+  {% for h in changed %}{% set past=h.body|fromjson %}
+   <details class="reader-more"><summary>第 {{h.version}} 版 · {{h.reason}}</summary>
+    <p class="fine">{{h.at|bj}}</p><p>{{past.title or past.summary}}</p>
+    {% for s in past.scenes %}<p class="prose">{{s.heading}} · {{s.voice}}</p><p class="fine">{{s.visual}} · {{s.image or '无图'}} {% if s.feedback %} · {{s.feedback}}{% endif %}</p>{% endfor %}
+    {% if past.caption %}<p class="fine">{{past.caption}}</p>{% endif %}
+   </details>{% endfor %}
+  {% for h in legacy %}{% set old=h.snapshot|fromjson %}
+  {% if old.script or old.viewpoint or old.caption %}<details class="reader-more"><summary>原手写稿 · 第 {{h.version}} 版</summary>
+    <p>{{old.title}}</p><p class="prose">{{old.script}}</p><p class="prose">{{old.viewpoint}}</p><p class="prose">{{old.caption}}</p></details>{% endif %}
+  {% endfor %}
+  {% for h in earlier %}<a class="prev-issue" href="/draft/{{h.id}}">{{h.day}} · {{h.title|truncate(18)}}</a>{% endfor %}
+  {% if not changed and not earlier and not legacy %}<p class="fine">保存后的旧稿会出现在这里。</p>{% endif %}
+ </details>
+</aside>
+</div>
+{% endblock %}

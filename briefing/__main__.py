@@ -9,6 +9,7 @@ def main():
     cmd=p.add_subparsers(dest='action',required=True)
     setup=cmd.add_parser('init')
     setup.add_argument('--opml',default=str(ROOT/'sources.opml'))
+    cmd.add_parser('migrate',help='仅升级已有数据库，不重新导入默认信源')
     cli=cmd.add_parser('collect')
     cli.add_argument('--force',action='store_true',help='不带缓存条件重新读取')
     cli.add_argument('--source',type=int)
@@ -35,6 +36,19 @@ def main():
     if a.action=='serve':
         from .web import serve_app
         serve_app(a.local,a.port)
+        return
+    if a.action=='migrate':
+        path=data_dir()/'briefing.sqlite'
+        if not path.is_file() or path.is_symlink():
+            raise Invalid('找不到可升级的数据库。首次安装请使用 init。')
+        with closing(connect(path)) as c:
+            before=c.execute('PRAGMA user_version').fetchone()[0]
+            if before < 1 or c.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or c.execute('PRAGMA foreign_key_check').fetchone():
+                raise Invalid('现有数据库未通过检查，请先核对备份')
+            init(c)
+            if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or c.execute('PRAGMA foreign_key_check').fetchone():
+                raise Invalid('升级后数据库检查失败，请保留现场并使用备份恢复')
+            print(pack(dict(previous=before,version=c.execute('PRAGMA user_version').fetchone()[0])))
         return
     with closing(connect()) as c:
         if a.action=='init':

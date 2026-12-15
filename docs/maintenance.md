@@ -29,6 +29,7 @@
 ```text
 python -m pip check
 python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p test_edition.py
 python -m unittest discover -s tests -p test_core.py -k native_form
 python -m unittest discover -s tests -p test_core.py -k untrusted_origins
 python demo.py
@@ -38,7 +39,9 @@ python demo.py
 | --- | --- | --- |
 | 信源、时间、归并 | [test_core.py](../tests/test_core.py) 中的 OPML、Atom、修订、时钟和重复测试 | 用合成响应验证未提供首发时间、撤回、无更新与错误分开处理 |
 | 选题和表单 | [test_core.py](../tests/test_core.py) 与 [test_demo.py](../tests/test_demo.py) | 用浏览器从选题台和详情各加入同一条，再保存。检查版本、来源数和待办数 |
-| 证据与制作确认 | [editor.py](../briefing/editor.py) 和 [test_core.py](../tests/test_core.py) | 确认后撤回，用旧凭据交付应失败。预览和未核实截图不能进入稿件 |
+| 多选和审稿 | [test_edition.py](../tests/test_edition.py) · [演示](first-issue.md) | 在桌面和窄屏选三件不同的事。允许跳过核对。定稿前只改第二段并删掉第三段，核对首段、配文、用图和旧版 |
+| Codex 与交接 | [文字交换](../briefing/writing.py) · [只读格式](editorial-v1.md) | 常规测试完全离线。检查原图、私人笔记和旧意见不外发，过期结果和撤回版本不再可用。两侧在 [#1](https://github.com/ntwy/ai-briefing-desk/issues/1) 留提交与夹具指纹 |
+| 旧版证据与制作确认 | [editor.py](../briefing/editor.py) 和 [test_core.py](../tests/test_core.py) | 确认后撤回，用旧凭据交付应失败。预览和未核实截图不能进入稿件 |
 | Windows 续做 | [test_station.py](../tests/test_station.py) | Windows 下真实字体渲染，模拟断线、重领和制作中撤回。重复执行不多出第二份成品 |
 | 设备和备份 | [test_desktop.py](../tests/test_desktop.py) 与恢复回执测试 | 只在新目录恢复，核对 SQLite、附件、回执。校验坏密文必须失败 |
 | 依赖或发布 | [deploy/build.py](../deploy/build.py) 和 [RUNBOOK](../RUNBOOK.md) | 在全新环境按锁安装，检查两次构建的 SHA-256，再验证目标平台。不要把 wheel、成品和真实配置推入仓库 |

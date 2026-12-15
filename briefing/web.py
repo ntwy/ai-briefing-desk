@@ -7,7 +7,7 @@ from flask import Flask,g,abort,request,render_template,redirect,url_for,send_fi
 from .core import *
 from .events import add_post,mark_change,get_event,visibility
 from .safeurl import validate_feed
-from . import editor,evidence,model
+from . import editor,evidence,model,edition,edition_web,reader_web,desk_ai
 
 def create_app(local=False,port=8767):
     app=Flask(__name__)
@@ -20,9 +20,10 @@ def create_app(local=False,port=8767):
     expected=('http' if local else 'https')+'://'+hostname
     with closing(connect()) as c:
         secret=setting(c,'csrf')
+        bridge=os.getenv('BRIEF_CODEX_DESKTOP') if 'BRIEF_CODEX_DESKTOP' in os.environ else setting(c,'desktop_codex')
         if len(secret)<30:
             raise Invalid('请先运行 init')
-    app.config.update(SECRET_KEY=digest('session-'+secret),MAX_CONTENT_LENGTH=11*1024*1024,MAX_FORM_PARTS=70,
+    app.config.update(SECRET_KEY=digest('session-'+secret),MAX_CONTENT_LENGTH=11*1024*1024,MAX_FORM_PARTS=240,
                       SESSION_COOKIE_SECURE=not local,SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict',
                       SESSION_COOKIE_NAME='briefdesk' if local else '__Host-briefdesk')
     app.jinja_env.filters['bj']=bj
@@ -34,6 +35,11 @@ def create_app(local=False,port=8767):
         if 'db' not in g:
             g.db=connect()
         return g.db
+
+    app.config['EDITION_STATION']=not local and bridge=='1'
+    edition_web.register(app, db)
+    reader_web.register(app, db)
+    desk_ai.register(app, db)
 
     def query(sql,*args):
         return db().execute(sql,args).fetchall()
@@ -86,17 +92,17 @@ def create_app(local=False,port=8767):
 
     @app.errorhandler(Invalid)
     def invalid(err):
-        if request.path.startswith('/api/'):
+        if request.path.startswith('/api/') or request.headers.get('X-Brief-Interaction') in ('reading','selection','edition'):
             return jsonify(error=str(err)),409
         return render_template('error.html',msg=str(err)),400
 
     @app.context_processor
     def shared():
         instant=datetime.now(BJ)
-        return dict(csrf=secret,stamp=instant,shortdate=instant.strftime('%m 月 %d 日')+' · 星期'+'一二三四五六日'[instant.weekday()],
+        return dict(csrf=secret, basket=edition.selection(db()), stamp=instant,shortdate=instant.strftime('%m 月 %d 日')+' · 星期'+'一二三四五六日'[instant.weekday()],
                     queued=scalar("SELECT count(*) FROM jobs WHERE state IN ('待领取','待审片','制作中')"),
                     paused=setting(db(),'paused')=='1',upcoming=slots(setting(db(),'clock',TIMES)),
-                    latest_run=one('SELECT * FROM runs ORDER BY id DESC LIMIT 1'))
+                    latest_run=one('SELECT * FROM runs ORDER BY id DESC LIMIT 1'),**reader_web.common(db()))
 
     @app.get('/')
     def index():
@@ -138,7 +144,7 @@ def create_app(local=False,port=8767):
         page=min(page,pages)
         # A single representative source per event, ordered by content date, not insertion order.
         rows=query("""WITH ranked AS (SELECT e.*,s.name AS source,s.id AS sid,s.priority,t.published,t.modified,t.found,t.url,t.excerpt,
-                      t.withdrawn,t.title AS original_title,z.value AS lead,coalesce(t.published,t.modified,t.found) AS sorttime,
+                      t.id AS item_id,t.withdrawn,t.title AS original_title,z.value AS lead,coalesce(t.published,t.modified,t.found) AS sorttime,
                       row_number() OVER(PARTITION BY e.id ORDER BY t.withdrawn,s.priority DESC,t.id) AS n,
                       (SELECT count(*) FROM items WHERE event_id=e.id) AS evidence_count,
                       (SELECT count(*) FROM post_links WHERE event=e.id) AS post_count"""+frag+""")
@@ -155,12 +161,12 @@ def create_app(local=False,port=8767):
             active_sources=scalar('SELECT count(*) FROM sources WHERE enabled AND NOT removed'),
             ok_sources=scalar("SELECT count(*) FROM sources WHERE last_ok IS NOT NULL AND error='' AND enabled AND NOT removed"),
             fail_count=scalar("SELECT count(*) FROM sources WHERE last_state='失败' AND enabled AND NOT removed"),
-            review_count=scalar('SELECT count(*) FROM events WHERE needs_review AND NOT archived'))
+            review_count=scalar('SELECT count(*) FROM events WHERE needs_review AND NOT archived'),**reader_web.index_view(db(),rows))
 
     @app.get('/event/<int:eid>')
     def event(eid):
         e=get_event(db(),eid)
-        return render_template('event.html',active='index',e=e,
+        return render_template('event.html',active='index',e=e,**reader_web.event_view(db(),e),
           items=query("""SELECT i.*,s.name,s.note,z.value AS lead FROM items i JOIN sources s ON s.id=i.source_id
                      LEFT JOIN settings z ON z.key='lead:'||i.content_hash AND i.withdrawn=0 AND json_extract(z.value,'$.url')=i.url
                      WHERE i.event_id=? ORDER BY i.withdrawn,s.priority DESC,i.id""",eid),
@@ -177,11 +183,17 @@ def create_app(local=False,port=8767):
             e=get_event(db(),eid)
             if action in ('star','archive'):
                 key={'star':'star','archive':'archived'}[action]
-                db().execute(f"UPDATE events SET {key}=? WHERE id=?",(int(f.get('value')=='1'),eid))
+                newval=int(f.get('value')=='1')
+                if key=='archived' and e['archived']!=newval:
+                    for link in query("SELECT issue FROM issue_events WHERE event=?",eid):
+                        editor.invalidate(db(),link['issue'],'资料归档状态有变化')
+                db().execute(f"UPDATE events SET {key}=? WHERE id=?",(newval,eid))
                 audit(db(),action,eid)
                 if action=='star' and request.headers.get('X-Brief-Interaction')=='bookmark':
                     return jsonify(star=f.get('value')=='1')
             elif action=='topic':
+                if f.get('batch')=='yes':
+                    return edition_web.select(db(), eid)
                 iid=editor.add_topic(db(),eid)
                 return ok('已加入今日稿，可继续编辑','draft',iid=iid)
             elif action=='analyze':
@@ -230,8 +242,12 @@ def create_app(local=False,port=8767):
     @app.get('/draft/<int:iid>')
     def draft(iid=None):
         i=editor.issue(db(),iid) if iid else one('SELECT * FROM issues WHERE day=?',today())
+        if i and i['stage']=='草稿' and edition.row(db(), i['id']):
+            return edition_web.render(db(), i)
         topics=editor.associated(db(),i['id']) if i else []
         snapshot=editor.payload(db(),i['id']) if i else None
+        if snapshot and 'storyboard' in snapshot:
+            topics=[t for t in topics if t['id'] in {x['event'] for x in snapshot['topics']}]
         return render_template('draft.html',active='draft',i=i,
             topics=topics,notes={row['id']:editor.reading_note(db(),row['id']) for row in topics},
             citations={t['event']:t['sources'] for t in snapshot['topics']} if snapshot else {},
@@ -245,6 +261,8 @@ def create_app(local=False,port=8767):
         f=request.form
         v=f.get('version')
         with tx(db()):
+            if iid and action in ('save','main','drop') and edition.row(db(),iid):
+                raise Invalid('请在多选编排中修改本期稿件')
             if action=='save':
                 editor.save(db(),iid,v,f)
             elif action=='approve' and f.get('confirm')=='yes':
@@ -439,8 +457,13 @@ def create_app(local=False,port=8767):
                 put(db(),'clock',','.join(sorted(x.strip() for x in clock.replace('，',',').split(','))))
             elif action in ('pause','resume'):
                 put(db(),'paused',int(action=='pause'))
+            elif action in ('pause_desktop','resume_desktop') and app.config.get('EDITION_STATION'):
+                put(db(),'desktop_paused',int(action=='pause_desktop'))
+                if action=='pause_desktop':
+                    desk_ai.stop_all(db())
             elif action=='stop_ai':
                 put(db(),'model_stop',1)
+                desk_ai.stop_all(db())
             else:
                 abort(404)
             audit(db(),action,'运行设置')

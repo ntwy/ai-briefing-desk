@@ -33,7 +33,8 @@ def payload(db,iid):
                 if p['url'] not in {r['url'] for r in sources}:
                     sources.append(dict(url=p['url'],name='X · @'+p['author'],title='原帖 · '+bj(p['posted'],'%Y-%m-%d %H:%M')+' 北京时间'))
         data['topics'].append(dict(event=e['id'],revision=e['revision'],title=e['title'],sources=sources))
-    return data
+    from .edition import project
+    return project(db, data)
 
 def record(db,iid,why):
     i=issue(db,iid)
@@ -50,6 +51,8 @@ def invalidate(db,iid,why):
     db.execute("""UPDATE issues SET stage='草稿',version=version+1,approved_at=NULL,approved_hash=NULL,
                  review_note='',updated=? WHERE id=?""",(now(),iid))
     record(db,iid,why)
+    from .edition import record as record_edition
+    record_edition(db, iid, why)
 
 def guard(i,version):
     if str(i['version'])!=str(version):
@@ -64,6 +67,9 @@ def add_topic(db,eid,day=None):
     if i is not None:
         if i['stage']!='草稿':
             raise Invalid('今日已有决定。请先回到稿件，撤回确认或恢复草稿')
+        from .edition import row as edition_row
+        if edition_row(db, i['id']):
+            raise Invalid('本期已经在多选编排，请刷新选题台再操作')
         current=associated(db,i['id'])
         if any(a['id']==eid for a in current):
             return i['id']
@@ -118,6 +124,12 @@ def save(db,iid,version,form):
 
 def approve(db,iid,version,proof):
     i=issue(db,iid);guard(i,version)
+    from .edition import row as edition_row
+    if edition_row(db,iid):
+        raise Invalid('多选编排目前只开放定稿，不会启动视频制作')
+    from .reader import choice
+    if any(choice(db,e)['verdict']=='wrong' for e in associated(db,iid)):
+        raise Invalid('请移除标记错误的选题')
     if i['stage']!='草稿':
         raise Invalid('仅可确认草稿')
     data=payload(db,iid)
@@ -130,7 +142,8 @@ def approve(db,iid,version,proof):
         raise Invalid('有选题缺少有效来源')
     if any(len(t['sources'])>50 for t in data['topics']):
         raise Invalid('单条选题的来源超出工作站限制，请先拆分或整理')
-    if any(e['needs_review'] for e in associated(db,iid)):
+    used = {t['event'] for t in data['topics']}
+    if any(e['needs_review'] for e in associated(db,iid) if e['id'] in used):
         raise Invalid('来源有变化，请先逐条复核并保存')
     if not i['caption']:
         raise Invalid('请补充图文配文，建议 100–180 字')

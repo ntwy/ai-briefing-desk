@@ -39,7 +39,10 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip check
 chmod -R go-w "$release"
 chmod -R a+rX "$release"
+db_action=init
 if [[ -L "$base/current" ]]; then
+  db_action=migrate
+  test -f "$state/briefing.sqlite" && test ! -L "$state/briefing.sqlite" || { echo 'Managed database missing';exit 9; }
   previous=$(readlink -f "$base/current")
   [[ "$previous" != "$release" && "$previous" == "$base"/releases/* ]] || { echo 'Refusing in-place replacement';exit 8; }
   systemctl start briefing-backup.service
@@ -51,7 +54,7 @@ elif [[ -e "$state/briefing.sqlite" ]]; then
   exit 9
 fi
 umask 077
-runuser -u "$service" -- env BRIEF_DATA="$state" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m briefing init
+runuser -u "$service" -- env BRIEF_DATA="$state" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m briefing "$db_action"
 chmod 0600 "$state/briefing.sqlite"
 runuser -u "$service" -- env BRIEF_DATA="$state" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m briefing status
 ln -sfnT "$release" "$base/current.next"

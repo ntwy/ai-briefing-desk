@@ -1,8 +1,8 @@
 # AI Briefing Desk | 开发者 AI 快报
 
-> ntwy/ai-briefing-desk is a self-hosted editorial workbench for one Chinese-language AI news editor. It groups RSS/Atom reports into topics, retains source links and revisions, requires human approval, and exports narrated video, captions and social graphics on Windows. The editor publishes manually.
+> ntwy/ai-briefing-desk is a self-hosted RSS/Atom news reader and editorial desk for a Chinese-language tech creator. A Windows Codex assistant translates excerpts and turns an ordered mix of unrelated stories into a source-backed script, narration and social copy. Humans decide what to keep, revise, illustrate and finalize. Finalizing exports a read-only editorial v1 document. It does not start production.
 
-中文 AI 日报、开发者快报、新闻聚合与去重、原文溯源、人工审稿、离线中文配音、视频字幕和图文制作。报道对象是 AI。采编主流程不要求付费模型。
+开发者 AI 快报、中文 AI 日报、英文摘要翻译、RSS 新闻聚合、选题台、合并分析、视频脚本、口播文案、证据截图、逐段审稿、人工定稿、Windows Codex。旧版手写稿另有离线配音、字幕和图文工具。
 
 Canonical repository: https://github.com/ntwy/ai-briefing-desk
 Default branch: main
@@ -13,7 +13,7 @@ Access: Public code for inspection. No additional open-source license granted. N
 ## Read first
 - [中文介绍与演示](https://github.com/ntwy/ai-briefing-desk/blob/main/README.md) — overview and local demo
 - [English overview](https://github.com/ntwy/ai-briefing-desk/blob/main/README.en.md) — sample story and interface glossary
-- [First issue](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/first-issue.md) — one lead, up to two briefs, separate confirmation
+- [First issue](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/first-issue.md) — choose up to twelve stories, review by scene and finalize
 - [Troubleshooting](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/troubleshooting.md) — native form submissions, 403, stale drafts and backups
 
 ## Maintain and verify
@@ -29,11 +29,16 @@ Access: Public code for inspection. No additional open-source license granted. N
 - [Default feed list](https://github.com/ntwy/ai-briefing-desk/blob/main/sources.opml) — candidate feeds, not a live news archive
 - [Feed collection](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/collector.py) — parsing, incremental ingestion, scheduled collection
 - [Event grouping](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/events.py) — sources, classification, revisions and corrections
-- [Editor and jobs](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/editor.py) — decisions and version-bound leases
+- [Chinese reading](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/reader.py) — optional checks, private notes and translation
+- [Edition](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/edition.py) — ordered selection, script review, evidence and approval
+- [Writing](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/writing.py) — text exchange schemas and attribution checks
+- [Windows Codex](https://github.com/ntwy/ai-briefing-desk/blob/main/studio/copydesk.py) — interactive requests and scoped online processing
+- [Editorial v1](https://github.com/ntwy/ai-briefing-desk/blob/main/docs/editorial-v1.md) — export contract, sample and video branch handoff
+- [Legacy editor and jobs](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/editor.py) — decisions and version-bound leases
 - [HTTP and forms](https://github.com/ntwy/ai-briefing-desk/blob/main/briefing/web.py) — owner, Origin, CSRF, draft and backup endpoints
 - [Windows client](https://github.com/ntwy/ai-briefing-desk/blob/main/studio/client.py) — task verification and delivery
 - [Rendering](https://github.com/ntwy/ai-briefing-desk/blob/main/studio/render.py) — captioned video, posters and source notes
 - [Tests](https://github.com/ntwy/ai-briefing-desk/tree/main/tests) — synthetic fixtures, loopback requests and offline checks
 
 ## Limits
-No automatic publishing, no complete X timeline collection, no real user data in the repository. Optional model analysis is off with zero budget by default. Public code does not establish the version, credentials or condition of any private installation.
+No automatic publishing, no complete X timeline collection, no real user data in the repository. Windows Codex is opt-in, uses ChatGPT allowance and sends selected text online. Server API spending is off by default. Public code does not establish the version, credentials or condition of any private installation.

@@ -1,78 +1,94 @@
 {% extends "base.html" %}
 {% block main %}
-<div class="pagehead">
- <div><p class="kicker">{{shortdate}}</p><h1>{{{'saved':'我的收藏','archive':'归档资料','review':'待复核','muted':'已静音'}.get(scope,'选题台')}}<small>{{count}} 条</small></h1></div>
+{% set unready=namespace(ids=[]) %}
+{% for r in rows if not r.lead and not r.withdrawn and 'R'~r.item_id not in reading_ids %}{% set unready.ids=unready.ids+['R'~r.item_id] %}{% endfor %}
+<div class="pagehead homehead">
+ <div><p class="kicker">{{shortdate}}</p><h1>{{{'saved':'我的收藏','archive':'归档资料','review':'有更新','muted':'已静音'}.get(scope,'选题台')}}<small>{{count}} 条</small></h1></div>
  <form class="search" method="get" action="/">
-  {{icon('search')}}<input name="q" type="search" aria-label="搜索选题" value="{{q}}" placeholder="搜索标题、来源或笔记" maxlength="100">
+  {{icon('search')}}<input name="q" type="search" aria-label="搜索选题" value="{{q}}" placeholder="搜中文标题、原文或笔记" maxlength="100">
   <input type="hidden" name="cat" value="{{cat}}"><input type="hidden" name="scope" value="{{scope}}">
   {% if sid %}<input type="hidden" name="src" value="{{sid}}">{% endif %}{% if when %}<input type="hidden" name="when" value="{{when}}">{% endif %}
   <button type="submit" class="searchgo">搜索</button>
  </form>
 </div>
-<div class="desk">
+<div class="desk home">
 <section class="workspace">
  <nav class="tabs" aria-label="资料分类">
-  {% for key,name in [('', '全部'),('release','发布'),('review','测评'),('guide','技巧教程'),('forecast','预测')] %}
+  {% for key,name in [('', '全部'),('release','发布'),('review','测评'),('guide','教程'),('forecast','观点')] %}
   <a href="{{browse(cat=key)}}" {% if cat==key %}aria-current="true"{% endif %}>{{name}}<small>{{counts.get(key,0) if key else total}}</small></a>{% endfor %}
  </nav>
  <div class="filters">
  <form method="get" action="/" class="row filterform">
     <input type="hidden" name="cat" value="{{cat}}"><input type="hidden" name="q" value="{{q}}">
-    <select name="scope" aria-label="状态">{% for k,n in [('all','全部状态'),('saved','我的收藏'),('review','待复核'),('muted','已静音'),('archive','已归档')] %}<option value="{{k}}" {% if k==scope %}selected{% endif %}>{{n}}</option>{% endfor %}</select>
+    <select name="scope" aria-label="状态">{% for k,n in [('all','全部状态'),('saved','我的收藏'),('review','有更新'),('muted','已静音'),('archive','已归档')] %}<option value="{{k}}" {% if k==scope %}selected{% endif %}>{{n}}</option>{% endfor %}</select>
     <select name="src" aria-label="来源"><option value="">全部来源</option>{% for s in sources %}<option value="{{s.id}}" {% if sid==s.id|string %}selected{% endif %}>{{s.name}}</option>{% endfor %}</select>
     <select name="when" aria-label="时间">{% for k,n in [('','全部时间'),('1','今天'),('7','近 7 天'),('30','近 30 天')] %}<option value="{{k}}" {% if when==k %}selected{% endif %}>{{n}}</option>{% endfor %}</select>
     <button class="quiet" type="submit">筛选</button>
     {% if q or scope!='all' or sid or when or cat %}<a class="smalllink" href="/">重置</a>{% endif %}
  </form>
- <span class="sub sort">最新在前，未注明时间的资料排在末尾</span>
+ {% if unready.ids and ai_available %}
+ <form method="post" action="/reading/0/guide" data-reading>{{token()}}{% for rid in unready.ids %}<input type="hidden" name="item" value="{{rid}}">{% endfor %}
+ <button class="text-btn" title="仅发送本页缺导读的公开标题和摘要">{{icon('spark',15)}} 补齐 {{unready.ids|length}} 条导读</button></form>
+ {% else %}<span class="sub sort">最新在前</span>{% endif %}
  </div>
+ {% for j in reading if j.action=='guide' %}{{progress_read(j,0)}}{% endfor %}
+ {% if last_read and last_read.state in ('failed','outdated') %}<div class="notice amber">{{last_read.error}}</div>{% endif %}
  {% if q %}<p class="notice">搜索 “{{q}}” · 匹配 {{count}} 条 <a href="{{browse(q='')}}">清除</a></p>{% endif %}
  <div class="feed">
  {% for r in rows %}
- <article class="story">
+ {% set note=(r.lead|fromjson) if r.lead else none %}
+ {% set state=choices[r.id] %}
+ {% set url=url_for('event',eid=r.id) %}
+ <article id="story-{{r.id}}" data-story="{{r.id}}" class="story {{'chosen' if r.id in basket.ids}} {{'excluded' if state=='wrong'}}">
    <div class="storymeta"><span class="cat {{r.category}}">{{cats[r.category]}}</span>
    <a href="{{browse(src=r.sid)}}" class="src">{{r.source}}</a>
-   <time>{{r.sorttime|bj('%m-%d %H:%M')}}{{'' if r.published else ' 更新' if r.modified else ' 发现'}}</time>
-   {% if r.needs_review %}<span class="warn">待复核</span>{% endif %}{% if r.withdrawn %}<span class="warn">已撤回</span>{% endif %}
+   <time>{{r.sorttime|bj('%m-%d %H:%M')}}{{'' if r.published else ' 更新' if r.modified else ' 收录'}}</time>
+   {% if state %}<span class="{{'good' if state=='confirmed' else 'warn'}}">{{verdicts[state]}}</span>{% elif r.needs_review %}<span class="dim">资料有更新</span>{% endif %}
+   {% if r.withdrawn %}<span class="warn">已撤回</span>{% endif %}
    </div>
-   {% set note=(r.lead|fromjson) if r.lead else none %}
-   <h2><a href="{{url_for('event',eid=r.id)}}">{{note.heading if note and r.title==r.original_title else r.title}}</a></h2>
-   {% if note %}<p class="excerpt"><b>中文导读 · </b>{{note.intro}}</p>
-   {% elif r.excerpt %}<p class="excerpt">{{r.excerpt}}</p>{% endif %}
+   <h2><a href="{{url}}" data-read-link>{{note.heading if note and r.title==r.original_title else r.title}}</a></h2>
+   {% if note %}<p class="excerpt"><a data-read-link href="{{url}}">{{note.intro}}</a></p>
+   {% elif 'R'~r.item_id in reading_ids %}<p class="sub">正在整理中文导读…</p>
+   {% elif r.excerpt %}<p class="excerpt">{{r.excerpt}}</p>
+   {% else %}<p class="sub">来源只提供了标题，可以打开原文看详情。</p>{% endif %}
    <div class="storyfoot"><div class="row brief-links">
-    <a href="{{url_for('event',eid=r.id)}}" class="detail">{{r.evidence_count}} 条来源{% if r.post_count %} · {{r.post_count}} 条原帖线索{% endif %} {{icon('next',14)}}</a>
+    {% if not note and not r.withdrawn and 'R'~r.item_id not in reading_ids and ai_available %}
+    <form class="inline" data-reading data-read-and-open="{{url}}" action="/reading/{{r.id}}/guide" method="post">{{token()}}
+     <button class="text-btn start-read" title="用本机 Codex 翻译公开标题和摘要">{{icon('spark',14)}} 翻译并打开</button>
+    </form>
+    {% else %}<a href="{{url}}" class="detail" data-read-link>读详情 {{icon('next',14)}}</a>{% endif %}
+    <span class="sub source-count">{{r.evidence_count}} 条来源</span>
+    {% if r.personal %}<span class="sub" title="已写个人判断">{{icon('edit',14)}} 已记</span>{% endif %}
     {{outer(r.url,'原文')}}
    </div>
-   {% if not r.archived %}
-     {{action(url_for('change',eid=r.id,action='topic'),'加入今日稿','add','plus')}}
-   {% endif %}
+   {% if not r.archived and not r.withdrawn %}{{selection(r.id,state=='wrong')}}{% endif %}
    </div>
    <form class="save" method="post" action="{{url_for('change',eid=r.id,action='star')}}">{{token()}}<input type="hidden" name="value" value="{{0 if r.star else 1}}"><button title="{{'取消收藏' if r.star else '收藏'}}" class="star {% if r.star %}marked{% endif %}" aria-label="{{'取消收藏' if r.star else '收藏'}}" aria-pressed="{{ 'true' if r.star else 'false' }}">{{icon('star',20)}}</button></form>
  </article>
- {% else %}{{empty('没有符合条件的选题','换个分类、放宽时间范围，或到信源页检查最新采集。')}}{% endfor %}
+ {% else %}{{empty('没有符合条件的选题','可以换个分类，或把时间范围调大一些。')}}{% endfor %}
  </div>
  {% if pages>1 %}<nav class="row pager">{% if page>1 %}<a class="btn quiet" href="{{browse(page=page-1)}}">上一页</a>{% endif %}<span>{{page}} / {{pages}}</span>{% if page<pages %}<a class="btn quiet" href="{{browse(page=page+1)}}">下一页 {{icon('next',15)}}</a>{% endif %}</nav>{% endif %}
 </section>
-<aside class="rail">
-  <section class="issuecard">
-    <div class="row spread"><strong>今日稿</strong><span class="tiny">{{stamp.strftime('%Y.%m.%d')}}</span></div>
-    <div class="sheetart" aria-hidden="true"><svg viewBox="0 0 240 82" fill="none"><g transform="translate(91 43) rotate(-10)"><rect x="-56" y="-37" width="100" height="74" rx="4" fill="#7fa0ff"/><path d="M-42-21h60m-60 10H6m-48 10h38" stroke="#4269df" stroke-width="4"/></g><g transform="translate(142 41) rotate(8)"><rect x="-49" y="-34" width="99" height="69" rx="4" fill="#fff"/><path d="M-36-20H4m-40 12h30M-36 7h70m-70 10h50" stroke="#2655de" stroke-width="4"/><rect x="16" y="-23" width="20" height="19" rx="3" fill="#b3f575"/></g><path d="m190 3 3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="#b3f575"/></svg></div>
-    <p>{{(issue.title or '今日已跳过') if issue else '挑一条主线，搭配最多两条快讯。'}}</p>
-    <a class="issue-link" href="{{url_for('draft')}}">{{issue.stage if issue else '查看今日稿'}} {{icon('next',16)}}</a>
+<aside class="stack home-side">
+  <section class="box slate">
+    <div class="row spread"><h2>今日稿</h2><span class="count-box"><span data-count-picks>{{basket.count}}</span> / {{basket.limit}}</span></div>
+    <div data-empty-picks {% if selected %}hidden{% endif %}>
+      <svg class="sheet-symbol" aria-hidden="true" viewBox="0 0 244 100" fill="none">
+       <path d="M33 70h30m125-38h27M3 50h43m168 0h24" stroke="#c2d4fd" stroke-width="2" stroke-linecap="round"/>
+       <g transform="rotate(-12,104,55)"><rect x="66" y="24" width="84" height="64" rx="6" fill="#2658e1"/><path d="M77 40h44m-44 11h22m-22 11h27" stroke="#b7ccff" stroke-width="4"/></g>
+       <g transform="rotate(8,140,51)"><rect x="102" y="12" width="83" height="68" rx="6" fill="#fff" stroke="#9bb6fa" stroke-width="1.4"/><path d="M114 28h25m-25 12h57m-57 10h35m-35 10h31" stroke="#284ebd" stroke-width="4"/><rect x="154" y="48" width="18" height="17" rx="3" fill="#91e0bf"/></g>
+       <path d="m190 3 4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#4770df"/>
+      </svg>
+      <p>挑几条想讲的新闻，再一起交给 AI 写成一期。</p>
+    </div>
+    <ol data-pick-list class="shortlist">{% for item in selected %}<li><a href="/event/{{item.id}}" data-read-link>{{item.title}}</a></li>{% endfor %}</ol>
+    <a class="btn full" href="/draft">查看今日稿 {{icon('next',15)}}</a>
+    {% if previous_issue %}<a class="prev-issue" href="/draft/{{previous_issue.id}}">继续上期 · {{previous_issue.day}} {{icon('next',14)}}</a>{% endif %}
   </section>
-  <section class="panel">
-   <div class="row spread"><h3>采集概况</h3><a href="/sources" class="smalllink">管理信源</a></div>
-   <div class="ratio"><strong>{{ok_sources}}</strong><span>/ {{active_sources}} 个来源</span></div>
-   <p class="sub">{% if paused %}已暂停采集{% elif latest_run and not latest_run.ended %}正在采集…{% elif latest_run %}最近完成于 {{latest_run.ended|bj}}{% else %}还没有完成采集{% endif %}</p>
-   {% if fail_count %}<a class="warnline" href="/sources">{{fail_count}} 个来源需检查 {{icon('next',15)}}</a>{% endif %}
-   <hr>
-   <div class="row spread"><span class="sub">{{'计划时间' if local else '下次采集'}}</span><b>{{upcoming[0].strftime('%m-%d %H:%M') if not paused else '已暂停'}}</b></div>
-   {% if local %}<p class="fine">本机预览可手动补采。定时任务需在服务器启用。</p>{% endif %}
-  </section>
-  <section class="panel shortcuts">
+  <section class="box jumps">
     <a href="{{browse(scope='saved',src='',cat='',when='',q='')}}">{{icon('star',17)}}我的收藏 {{icon('next',15)}}</a>
-    <a href="{{browse(scope='review',src='',cat='',when='',q='')}}">{{icon('edit',17)}}待复核 {{review_count}} {{icon('next',15)}}</a>
-    <a href="/posts">{{icon('x',17)}}核对原帖 {{icon('next',15)}}</a>
+    <a href="{{browse(scope='review',src='',cat='',when='',q='')}}">{{icon('refresh',17)}}资料有更新 <small>{{review_count}}</small>{{icon('next',15)}}</a>
+    <a href="/ops">{{icon('rss',17)}}{{'演示信源' if demo_local else '信源状态'}} <small>{{'仅本机' if demo_local else (ok_sources|string+' / '+ active_sources|string)}}</small>{{icon('next',15)}}</a>
   </section>
 </aside>
 </div>

@@ -54,6 +54,12 @@ def launch():
     profile.mkdir(mode=0o700,parents=True,exist_ok=True)
     args=arguments(PRIVATE,origin,proxy,exceptions)
     subprocess.Popen([str(chrome),*args],shell=False,close_fds=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    from .copydesk import start
+    try:
+        start()
+    except OSError:
+        pass  # reading and manual editing still work without Codex
+
 if __name__=='__main__':
     try:launch()
     except Exception as e:

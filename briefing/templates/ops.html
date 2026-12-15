@@ -12,12 +12,20 @@
   {{action('/settings/resume' if paused else '/settings/pause','恢复采集' if paused else '暂停后续采集','quiet')}}
  </section>
  <section class="box stack">
-  <div class="row spread"><h2>分析与费用</h2><span class="{{'dim' if not budget or stopped else 'warn'}}">{{'已关闭' if not budget or stopped else '已设上限'}}</span></div>
+  {% if desktop %}
+  <div class="row spread"><h2>采编 AI</h2><span class="{{'good' if online and not ai_stopped else 'dim'}}">{{'已暂停' if ai_stopped else '电脑已连接' if online else '等待电脑'}}</span></div>
+  <p class="sub">Windows 上的 Codex 处理你发起的导读、分析和写稿，使用已登录的 ChatGPT 额度。没有连接时请重新打开快报专用窗口。</p>
+  <p class="sub">只传所选公开文字、证据编号和明确分享的判断。暂停后不再接收队列结果，已经发出的内容无法撤回。</p>
+  {% if not stopped %}{{action('/settings/resume_desktop' if ai_stopped else '/settings/pause_desktop','恢复采编 AI' if ai_stopped else '暂停采编 AI','quiet')}}{% endif %}
+  <details><summary>服务器 API 与用量</summary>
+  {% endif %}
+  <div class="row spread"><h2>服务器付费 API</h2><span class="{{'dim' if not budget or stopped else 'warn'}}">{{'已关闭' if not budget or stopped else '已设上限'}}</span></div>
   <p class="sub">OpenAI Responses · gpt-6.3-astra · medium</p>
   <div><b>授权上限 {{'%.4f'|format(budget / 1000000)}} 美元</b><p class="sub">预留与用量估算 {{'%.6f'|format(spent / 1000000)}} 美元，实际以服务方账单为准。</p></div>
   <div class="row">{% for a in analyses %}<span class="dim">{{a.state}} {{a.n}}</span>{% else %}<span class="dim">暂无分析任务</span>{% endfor %}</div>
   <p class="sub">网页只能停用。开启需另行核对组织权限、额度、到期日和自费风险。关闭时采集照常运行。</p>
-  {{action('/settings/stop_ai','停止后续模型调用','quiet')}}
+  {% if not desktop or budget %}{{action('/settings/stop_ai','停止后续模型调用','quiet')}}{% endif %}
+  {% if desktop %}</details>{% endif %}
  </section>
  </div>
  <section class="box stack">
