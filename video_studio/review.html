@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>逐句审片 · 开发者 AI 快报</title>
+<style>
+*{box-sizing:border-box}
+html{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:#122440;background:#f4f6f8;--blue:#194cd5;--line:#dce2ec;--soft:#5a6b80}
+body{margin:0}
+button,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);color:inherit;background:white;border-radius:9px;line-height:1.3;padding:10px 15px;font-weight:600}
+button:focus-visible,textarea:focus-visible,video:focus-visible{outline:3px solid #6486ee;outline-offset:3px}
+button:hover{border-color:#81a5fa;background:#edf3ff}
+button:disabled{opacity:.48;cursor:default}
+button.primary{color:white;background:var(--blue);border-color:var(--blue)}
+button.primary:hover{background:#0c399f}
+.bar,.row,.between,.brand,.tools{display:flex;align-items:center;gap:12px}
+.between,.bar{justify-content:space-between}
+.brand{font-weight:800;font-size:20px}
+.brand svg{width:37px;height:37px}
+.brand small{font-size:15px;color:var(--soft);padding-left:16px;border-left:1px solid var(--line)}
+.shell{max-width:1540px;padding:0 clamp(20px,3.2vw,60px);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar{min-height:73px}
+.tools{font-size:14px;gap:9px}
+.intro{padding:24px 0 21px}
+.intro h1{margin:0;font-size:clamp(24px,2vw,32px);line-height:1.5;letter-spacing:-.025em}
+.tag{display:inline-flex;border-radius:6px;color:#955207;background:#ffefd2;font-size:14px;font-weight:600;padding:5px 9px}
+.muted{font-size:14px;color:var(--soft);line-height:1.65}
+p{margin:6px 0}
+.switch{background:#e6ebf2;border-radius:11px;padding:4px;gap:4px;display:flex;align-items:center}
+.switch button{background:transparent;border:0;padding:9px 15px;color:var(--soft);font-size:15px;white-space:nowrap}
+.switch button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #0a1d4317;color:#163978}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(335px,29vw,444px);gap:23px;align-items:start}
+.stage{position:relative;overflow:hidden;border-radius:16px;background:#0b1729;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9}
+video{height:100%;width:100%;display:block;object-fit:contain}
+.stage.tall{aspect-ratio:auto;height:min(62vh,790px)}
+.note,.sidebar{border-radius:16px;background:white;border:1px solid var(--line)}
+.note{margin-top:15px;padding:20px 23px}
+.meta{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.link{border:none;background:transparent;color:var(--blue);padding:6px 7px;font-size:14px}
+.nav{gap:2px}
+.saying{font-size:clamp(20px,1.67vw,29px);font-weight:700;line-height:1.6;margin:12px 0}
+.choices{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.choices button{font-size:15px;min-width:86px}
+.choices button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+[data-value=keep]{--accent:#08775e}
+[data-value=revise]{--accent:#164cce}
+[data-value=drop]{--accent:#b23b2b}
+textarea{display:block;width:100%;background:#f9fafc;resize:vertical;min-height:72px;color:inherit;padding:12px;border-radius:9px;border:1px solid var(--line);line-height:1.6;font-size:16px}
+.feedback{font-size:13px;color:var(--soft);margin-top:8px}
+.sidebar{overflow:hidden;position:sticky;top:12px}
+.sidehead{padding:20px 20px 13px}
+.sidehead h2{font-size:19px;margin:0}
+.sidehead output{color:var(--blue);font-weight:700}
+.progress{border-radius:9px;overflow:hidden;background:#e8edf4;height:5px;margin:13px 0 8px}
+.progress div{background:var(--blue);height:100%;transition:width .15s}
+.stats{display:flex;gap:18px;font-size:13px;color:var(--soft)}
+.lines{overflow:auto;scroll-padding:30px 0;max-height:min(74vh,970px);scrollbar-width:thin}
+.lines h3{background:#f4f7fa;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px;padding:12px 17px;margin:0}
+.sentence{display:grid;width:100%;border:0;border-left:4px solid transparent;border-radius:0;text-align:left;align-items:start;grid-template-columns:48px 1fr 36px;gap:9px;padding:15px 13px 15px 14px;font-size:15px;line-height:1.65;font-weight:520;color:#253754}
+.sentence+.sentence{border-top:1px solid #f0f2f7}
+.sentence time{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;padding-top:2px}
+.sentence[aria-current=true]{border-left-color:var(--blue);color:#0e3baf;background:#ebf2ff;font-weight:700}
+.sentence em{font-size:12px;font-style:normal;align-self:center;text-align:center;border-radius:5px;padding:2px 0;color:#7c8da0}
+.sentence em[data-value]{color:var(--accent);font-weight:700}
+.panel-actions{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);text-align:center}
+.panel-actions button{width:100%;font-size:14px}
+.foot{padding:18px 0 36px}
+.message{min-height:20px;color:var(--blue);font-size:14px}
+.formats{display:flex;gap:10px;flex-wrap:wrap;justify-content:end}
+.stage.tall video{width:auto;max-width:100%}
+.switch .sep{font-weight:400;padding-left:5px}
+@media(max-width:1050px){
+.work{grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+.intro{align-items:start;flex-direction:column}
+.formats{justify-content:start}
+.note{padding:15px}
+.bar{gap:8px}
+.shell{padding:0 19px}
+.brand small{display:none}
+.sentence{font-size:14px}
+.nav button{font-size:13px}
+}
+@media(max-width:800px){
+.work{display:flex;flex-direction:column}
+.main,.sidebar{width:100%}
+.sidebar{position:static}
+.lines{max-height:480px}
+.shell{padding:0 14px}
+.brand{font-size:16px;gap:7px}
+.brand svg{width:31px;height:31px}
+.bar{min-height:63px}
+.bar button{padding:8px 10px;font-size:13px}
+.tools{gap:5px}
+.intro{padding:16px 0 12px;gap:7px}
+.intro h1{font-size:21px}
+.intro .muted{font-size:13px}
+.tag{font-size:12px;padding:4px 6px}
+.switch button{font-size:14px;padding:8px 12px}
+.switch{padding:3px}
+.stage{border-radius:11px}
+.note{margin-top:10px}
+.saying{font-size:19px}
+.choices button{flex:1;min-width:72px;padding:9px 10px}
+.note .between{flex-wrap:wrap;gap:6px}
+.feedback{font-size:12px}
+.sidebar{border-radius:12px}
+.switch .sep{display:none}
+.formats{gap:8px}
+.meta{font-size:13px}
+}
+@media(max-width:380px){
+.brand span{font-size:0}
+.brand span:before{content:"AI 快报";font-size:16px}
+.shell{padding:0 10px}
+.switch button{padding:8px 10px}
+.intro .row{gap:6px}
+.intro h1{font-size:18px}
+.tag{font-size:11px}
+}
+
+.stage{scroll-margin-top:10px}
+.basis{padding:10px 0 0;margin-top:14px;border-top:1px solid var(--line);font-size:14px}
+.basis summary{font-weight:600;cursor:pointer;color:#254a92}
+.basis p{line-height:1.7;color:#475b73;margin:6px 0}
+.basis summary:focus-visible{outline:3px solid #6486ee;outline-offset:3px}
+#length{white-space:nowrap}
+dialog{width:min(92vw,660px);padding:22px;border:1px solid var(--line);border-radius:17px;color:inherit;box-shadow:0 17px 120px #172f5526}
+dialog::backdrop{background:#0a1a366b}
+dialog h2{font-size:20px;margin:0}
+dialog .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+dialog textarea{min-height:145px;height:30vh;font-size:15px}
+dialog .message{margin:8px 0 0}
+dialog button{padding:9px 12px;font-size:14px}
+dialog label{display:block;font-weight:600;margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:800px){
+  .stage.tall{height:min(55vh,610px)}
+  .nav button{min-height:36px}
+  .panel-actions button,.choices button{min-height:44px}
+  .stage.tall video{width:100%;max-width:min(31vh,100%)}
+}
+</style>
+</head>
+<body>
+<header><div class="shell bar">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#164cd9" rx="9"/><path fill="#fff" d="M11 9H33L30 14H8ZM11 18H27L24 23H8ZM11 27H20L17 32H8Z"/></svg><span>开发者 AI 快报</span><small>审片室</small></div>
+<div class="tools"><input type="file" id="file" accept=".json,application/json" hidden><button id="restore">导入意见</button><button class="primary" id="save">导出意见</button></div>
+</div></header>
+<div class="shell">
+<div class="intro between"><div><div class="row"><h1>离线听写与请求耗时</h1><span class="tag">虚构演示</span></div><p id="subtitle" class="muted"></p></div>
+<div class="formats">
+<div class="switch" role="group" aria-label="选择剪辑版本"><button data-cut="story">讲解版<span class="sep" id="story-length"></span></button><button data-cut="short">快讯版<span class="sep" id="short-length"></span></button></div>
+<div class="switch" id="aspect" role="group" aria-label="画面方向"><button data-ratio="wide">横屏</button><button data-ratio="tall">竖屏</button></div>
+</div></div>
+<div class="work">
+<main class="main">
+<div class="stage" id="stage"><video controls playsinline preload="metadata" id="player" aria-label="虚构样片，已含中文字幕"></video></div>
+<section class="note" aria-label="本句意见">
+<div class="between"><span class="meta" id="clock"></span><div class="row nav">
+<button class="link" id="prev">上一句</button><button class="link" id="playOne">只播这句</button><button class="link" id="next">下一句</button></div></div>
+<div id="words" class="saying"></div>
+<div class="choices" role="group" aria-label="选择这句怎么处理"><button data-value="keep">保留</button><button data-value="revise">要改</button><button data-value="drop">删除</button></div>
+<textarea id="memo" maxlength="500" rows="2" aria-label="本句修改意见" placeholder="例如，把“先下载语音包”再多留一秒。"></textarea>
+<div class="feedback between"><span>点口播列表可定位。再点一次标记可取消。</span><span id="length"></span></div>
+<details class="basis"><summary>查看分镜和用图依据</summary>
+<p id="visual"></p><p id="source"></p>
+</details>
+</section>
+<div class="foot"><div role="status" id="status" class="message"></div>
+<p class="muted">审片意见只保留在当前页面。关闭前可导出两版意见，下次从文件恢复。这里不会提交到服务器、开始制作或发布。</p></div>
+</main>
+<aside class="sidebar">
+<div class="sidehead"><div class="between"><h2>逐句审片</h2><output id="count"></output></div>
+<div class="progress"><div id="progress"></div></div><div id="stats" class="stats"></div></div>
+<div class="lines" id="lines"></div>
+<div class="panel-actions"><button id="remaining">下一句待审</button><button id="revisit">复看要改的</button></div>
+</aside>
+</div>
+</div>
+<dialog id="handoff" aria-labelledby="dialog-title">
+  <div class="between"><h2 id="dialog-title">导出意见</h2><button id="close">关闭</button></div>
+  <p class="muted" id="how"></p>
+  <div id="outgoing">
+    <div class="controls">
+      <button class="primary" id="download">下载意见文件</button>
+      <button id="copy">复制改稿清单</button>
+    </div>
+    <label for="outtext" id="outlabel">改稿清单</label>
+    <p class="muted">清单只列出有标记或有备注的句子。文件会保留两版的全部记录。</p>
+    <textarea readonly id="outtext" spellcheck="false"></textarea>
+    <div class="controls"><button id="toggle">查看可恢复的备份文本</button><button id="select">全选文本</button></div>
+  </div>
+  <div id="incoming">
+    <div class="controls"><button class="primary" id="choose">选择意见文件</button></div>
+    <label for="intext">或粘贴备份文本</label>
+    <textarea id="intext" maxlength="120000" spellcheck="false" placeholder="粘贴从本页导出的 JSON 备份文本"></textarea>
+    <div class="controls"><button id="read">从文本恢复</button></div>
+  </div>
+  <p class="message" role="status" id="result"></p>
+</dialog>
+<script id="manifest" type="application/json">@@DATA@@</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const data = JSON.parse($('manifest').textContent);
+const cuts = ['story','short'];
+const labels = {keep:'保留',revise:'要改',drop:'删除'};
+const visuals = {
+  train:'列车驶入隧道，带出没信号时能否听写的问题。',
+  offline:'麦克风和勾号正面回答问题，保留桌面版这个条件。',
+  condition:'行李箱旁显示尚未准备好的语音包。',
+  install:'下载进度走到完成，提示可以断网。进度是动画示意。',
+  mic:'电脑显示离线状态，麦克风准备听写。',
+  type:'随口播逐字出现“下一站见”。',
+  typed:'停在完整的四个字上，留时间检查结果。',
+  question:'秒表提出问题。十秒是为了解释概念而设的例子。',
+  split:'分开画排队和生成，蓝色表示排队，薄荷绿表示生成。',
+  parts:'按说话顺序强调排队和生成。',
+  parts_done:'定格在两个阶段，不标注产品速度。',
+  queue:'先画第一次请求的排队时间。数字是演示假设。',
+  first:'补上第一次生成用的两秒，合起来十秒。',
+  next:'保留上一行，在下面画第二次排队的两秒。',
+  second:'补上第二次生成的八秒，两行等长。',
+  both:'划出两行中最耗时的阶段。数字均为例子，不能当作评测。',
+  recap:'带走两件事。出门前下载语音包，遇到卡顿分开看耗时。'
+};
+const player = $('player');
+const all = s => [...document.querySelectorAll(s)];
+const fmt = s => String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+const seq = () => data.cuts[cut].cues;
+const blank = () => Object.fromEntries(cuts.map(k=>[k,data.cuts[k].cues.map(()=>({choice:'',memo:''}))]));
+const positions={story:0,short:0};
+let notes=blank(),cut='story',ratio='wide',idx=0,one=-1,unsaved=false,visibleLines=[];
+const entry = ()=>notes[cut][idx];
+const mark = (selector,getter,value)=>all(selector).forEach(b=>b.setAttribute('aria-pressed',String(getter(b)===value)));
+function update(){
+  let rows=notes[cut],done=rows.filter(n=>n.choice).length;
+  $('count').textContent=done+' / '+rows.length;
+  $('progress').style.width=(100*done/rows.length)+'%';
+  $('stats').textContent=Object.entries(labels).map(([key,label])=>label+' '+rows.filter(n=>n.choice===key).length).join('　');
+  visibleLines.forEach((b,i)=>{
+    b.setAttribute('aria-current',i===idx?'true':'false');
+    let badge=b.querySelector('em');
+    badge.textContent=labels[rows[i].choice]||(rows[i].memo?'有意见':'·');
+    badge.dataset.value=rows[i].choice;
+  });
+  mark('.choices button',b=>b.dataset.value,entry().choice);
+  $('prev').disabled=idx===0;
+  $('next').disabled=idx===rows.length-1;
+  $('remaining').disabled=done===rows.length;
+  $('remaining').textContent=done===rows.length?'本版已审完':'下一句待审';
+  $('revisit').disabled=!rows.some(n=>n.choice==='revise');
+  $('length').textContent=entry().memo.length+' / 500';
+}
+function show(i,follow=false){
+  idx=i;
+  let q=seq()[idx];
+  $('clock').textContent='第 '+(i+1)+' 句　'+fmt(q.speech/data.fps)+' – '+fmt(q.stop/data.fps);
+  $('words').textContent=q.words;
+  $('visual').textContent=visuals[q.art];
+  $('source').textContent=cut==='short'
+    ?'第 7 期第 12 版虚构定稿 · 选题 '+(q.story===1?'11':'29')+'。未选原图，按定稿口播制作文字和插画。'
+    :'独立编写的虚构讲解。所有界面和图表都是示意，没有引用实际产品截图或实测数据。';
+  $('memo').value=entry().memo;
+  if(follow){
+    let line=visibleLines[i],box=$('lines'),a=line.getBoundingClientRect(),b=box.getBoundingClientRect();
+    if(a.top<b.top||a.bottom>b.bottom)box.scrollTop+=a.top-b.top-60;
+  }
+  update();
+}
+function seek(i,fromList=false){
+  if(i<0||i>=seq().length)return;
+  one=-1;
+  player.pause();
+  show(i,true);
+  player.currentTime=(seq()[i].speech+0.1)/data.fps;
+  if(fromList&&matchMedia('(max-width:800px)').matches){
+    $('stage').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+}
+function list(){
+  $('lines').replaceChildren();
+  visibleLines=[];
+  let story=0;
+  seq().forEach((q,i)=>{
+    if(q.story!==story){
+      story=q.story;
+      let heading=document.createElement('h3');
+      heading.textContent=story===1?'01　纸舟 · 断网也能听写':'02　枫叶 · 时间花在哪里';
+      $('lines').append(heading);
+    }
+    let b=document.createElement('button'),tc=document.createElement('time'),words=document.createElement('span'),badge=document.createElement('em');
+    b.className='sentence'; tc.textContent=fmt(q.speech/data.fps);words.textContent=q.words;
+    b.append(tc,words,badge);b.addEventListener('click',()=>seek(i,true));
+    $('lines').append(b);visibleLines.push(b);
+  });
+}
+function loadCut(k,r){
+  positions[cut]=player.currentTime;
+  const when=positions[k];
+  player.pause();one=-1;cut=k;ratio=r;
+  idx=seq().findIndex(q=>q.end>when*data.fps);
+  if(idx<0)idx=seq().length-1;
+  let src=data.cuts[k].files[r];
+  player.poster=src.poster;
+  $('stage').classList.toggle('tall',r==='tall');
+  player.onloadedmetadata=()=>{if(when>0)player.currentTime=Math.min(when,player.duration-.03)};
+  player.src=src.video;
+  $('subtitle').textContent=k==='story'?'用两个生活例子解释变化。耗时数字仅作示意。':'逐字采用公开的虚构定稿，两条消息都没有选图。';
+  mark('[data-cut]',b=>b.dataset.cut,k);mark('[data-ratio]',b=>b.dataset.ratio,r);
+  list();show(idx,true);
+}
+function sync(){
+  if(player.seeking||player.paused)return;
+  const f=player.currentTime*data.fps;
+  if(one>=0 && f>=seq()[one].stop){
+    player.pause();
+    player.currentTime=(seq()[one].stop-.7)/data.fps;
+    one=-1;
+    $('playOne').textContent='只播这句';
+    return;
+  }
+  let j=seq().findIndex(q=>q.end>f);
+  if(j>=0&&j!==idx)show(j,true);
+}
+let timer=0;
+function watch(){
+  cancelAnimationFrame(timer);
+  sync();
+  if(!player.paused)timer=requestAnimationFrame(watch);
+}
+player.addEventListener('playing',watch);
+player.addEventListener('timeupdate',sync);
+player.addEventListener('pause',()=>{$('playOne').textContent='只播这句';one=-1;cancelAnimationFrame(timer)});
+player.addEventListener('seeked',()=>{
+  let f=player.currentTime*data.fps;
+  let i=seq().findIndex(c=>c.end>f+.0001);
+  if(i>=0&&i!==idx)show(i,true);
+  if(i<0&&player.ended)show(seq().length-1,true);
+  if(one>=0&&one!==i){one=-1;$('playOne').textContent='只播这句'}
+});
+player.addEventListener('error',()=>{$('status').textContent='视频未加载。请保留整套文件，解压后再打开审片页。'});
+$('memo').onfocus=()=>player.pause();
+$('memo').oninput=()=>{
+  entry().memo=$('memo').value;
+  unsaved=true;update();
+};
+$('prev').onclick=()=>seek(idx-1);
+$('next').onclick=()=>seek(idx+1);
+function findNext(match){
+  for(let n=1;n<=seq().length;n++){
+    let i=(idx+n)%seq().length;
+    if(match(notes[cut][i])){seek(i,true);return}
+  }
+}
+$('remaining').onclick=()=>findNext(n=>!n.choice);
+$('revisit').onclick=()=>findNext(n=>n.choice==='revise');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&one>=0)player.pause()});
+$('playOne').onclick=async()=>{
+  if(one>=0&&!player.paused){player.pause();return}
+  one=idx;
+  player.currentTime=seq()[idx].speech/data.fps;
+  $('playOne').textContent='暂停';
+  try{await player.play()}catch{one=-1;$('playOne').textContent='只播这句';$('status').textContent='请使用播放器的播放按钮。'}
+};
+all('.choices button').forEach(b=>b.onclick=()=>{
+  player.pause();
+  entry().choice=entry().choice===b.dataset.value?'':b.dataset.value;
+  unsaved=true;update();
+  if(entry().choice==='revise')$('memo').focus();
+});
+all('[data-cut]').forEach(b=>b.onclick=()=>{if(cut!==b.dataset.cut)loadCut(b.dataset.cut,ratio)});
+all('[data-ratio]').forEach(b=>b.onclick=()=>{if(ratio!==b.dataset.ratio)loadCut(cut,b.dataset.ratio)});
+const version='ai-briefing-desk.demo-review.v1';
+const names={story:'讲解版',short:'快讯版'};
+const dialog=$('handoff');
+let asJSON=false;
+function ref(k,i){
+  const q=data.cuts[k].cues[i];
+  return {line:i+1,at_ms:Math.round(q.speech*1000/data.fps),words:q.words};
+}
+function backup(){
+  const rows=k=>notes[k].map((n,i)=>({...ref(k,i),...n}));
+  return JSON.stringify({schema:version,revision:data.revision,notes:{story:rows('story'),short:rows('short')}},null,2);
+}
+function summary(){
+  const lines=['《离线听写与请求耗时》虚构样片 · 审片意见 '+data.revision.slice(0,9)];
+  for(const k of cuts){
+    const marked=[];
+    notes[k].forEach(({choice,memo},i)=>{
+      if(!choice&&!memo.trim())return;
+      const {line,at_ms,words}=ref(k,i);
+      marked.push(fmt(at_ms/1000)+' · 第 '+line+' 句 · '+(labels[choice]||'备注')+'　'+words+
+        (memo.trim()?'\n    '+memo.trim().replaceAll('\n','\n    '):''));
+    });
+    if(marked.length)lines.push('\n'+names[k],...marked);
+  }
+  if(lines.length===1)lines.push('两版都还没有标记或修改意见。');
+  return lines.join('\n');
+}
+function viewExport(raw){
+  asJSON=raw;
+  $('outlabel').textContent=raw?'备份文本，可用于恢复':'改稿清单';
+  $('outtext').value=raw?backup():summary();
+  $('copy').textContent=raw?'复制备份文本':'复制改稿清单';
+  $('toggle').textContent=raw?'返回改稿清单':'查看可恢复的备份文本';
+  $('result').textContent='';
+}
+function openDialog(out){
+  player.pause();
+  $('incoming').hidden=out;
+  $('outgoing').hidden=!out;
+  $('dialog-title').textContent=out?'导出意见':'导入意见';
+  $('how').textContent=out?'下载 JSON 以便下次继续。也可以复制清单给剪辑师。内容不会自动发送。':'只能恢复这次导出的两版样片。导入成功后会替换当前标记。';
+  $('intext').value='';
+  $('result').textContent='';
+  if(out)viewExport(false);
+  dialog.showModal();
+}
+$('save').onclick=()=>openDialog(true);
+$('restore').onclick=()=>openDialog(false);
+$('close').onclick=()=>dialog.close();
+$('toggle').onclick=()=>viewExport(!asJSON);
+$('select').onclick=()=>{$('outtext').focus();$('outtext').select()};
+$('copy').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('outtext').value);
+    $('result').textContent=asJSON?'已复制。请将备份文本保存在本机。':'已复制改稿清单。要恢复进度请另外保留备份。';
+    if(asJSON)unsaved=false;
+  }catch{
+    $('select').click();
+    $('result').textContent='已全选，请按 Ctrl+C 或长按复制。';
+  }
+};
+$('download').onclick=()=>{
+  let url=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));
+  let a=document.createElement('a');a.href=url;a.download='审片意见-'+data.revision.slice(0,9)+'.json';
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+  $('result').textContent='已请求下载。若没有看到文件，请复制下方的备份文本。';
+  unsaved=false;
+};
+function importNotes(text){
+  if(text.length>120000)throw Error();
+  const draft=JSON.parse(text),next=blank();
+  if(draft.schema!==version||draft.revision!==data.revision)throw Error();
+  for(const k of cuts){
+    const rows=draft.notes[k];
+    if(!Array.isArray(rows)||rows.length!==next[k].length)throw Error();
+    rows.forEach(({choice,memo,line,at_ms,words},i)=>{
+      const expected=ref(k,i);
+      if(line!==expected.line||at_ms!==expected.at_ms||words!==expected.words||
+         !['',...Object.keys(labels)].includes(choice)||typeof memo!=='string'||memo.length>500)throw Error();
+      next[k][i]={choice,memo};
+    });
+  }
+  if(unsaved&&!confirm('要用导入记录替换本页尚未导出的意见吗？'))return;
+  notes=next;unsaved=false;show(idx);
+  $('status').textContent='已恢复两个版本的审片意见。';
+  dialog.close();
+}
+function invalid(){
+  $('result').textContent='这份意见不属于当前样片，或内容已损坏。原有意见已保留。';
+}
+$('read').onclick=()=>{try{importNotes($('intext').value)}catch{invalid()}};
+$('choose').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async()=>{
+  const file=$('file').files[0];if(!file)return;
+  try{
+    if(file.size>120000)throw Error();
+    const raw=await file.text();
+    if(dialog.open&&!$('incoming').hidden)importNotes(raw);
+  }catch{invalid()}
+};
+window.addEventListener('beforeunload',e=>{
+  if(unsaved){e.preventDefault();e.returnValue=true}
+});
+for(const key of cuts)$(key+'-length').textContent=Math.round(data.cuts[key].duration)+' 秒';
+if(!data.cuts.story.files.tall)$('aspect').style.display='none';
+// A local report may open a specific line, always paused. Never follow a supplied URL.
+const jump=/^#(story|short)-(\d{1,2})-(wide|tall)$/.exec(location.hash);
+if(jump&&data.cuts[jump[1]].files[jump[3]]&&data.cuts[jump[1]].cues[jump[2]-1]){
+  const [,k,n,r]=jump;
+  loadCut(k,r);
+  player.onloadedmetadata=()=>seek(Number(n)-1);
+}else{
+  loadCut('story','wide');
+}
+</script>
+</body>
+</html>
